@@ -11,6 +11,9 @@ import com.santiifm.milou.data.repository.ConsoleRepository
 import com.santiifm.milou.data.repository.DownloadableFileRepository
 import com.santiifm.milou.data.repository.SettingsRepository
 import com.santiifm.milou.data.service.DownloadService
+import com.santiifm.milou.data.service.MinervaArchiveService
+import com.santiifm.milou.data.service.MinervaRom
+import com.santiifm.milou.data.service.MinervaTorrentFileResolver
 import com.santiifm.milou.data.state.RescanStateHolder
 import com.santiifm.milou.util.ConsoleFormatter
 import com.santiifm.milou.util.StorageHelper
@@ -30,7 +33,9 @@ class HomeViewModel @Inject constructor(
     private val consoleRepository: ConsoleRepository,
     private val downloadService: DownloadService,
     private val settingsRepository: SettingsRepository,
-    private val rescanStateHolder: RescanStateHolder
+    private val rescanStateHolder: RescanStateHolder,
+    private val minervaArchiveService: MinervaArchiveService,
+    private val minervaTorrentFileResolver: MinervaTorrentFileResolver
 ) : ViewModel() {
 
     private val _selectedConsoles = MutableStateFlow<Set<String>>(emptySet())
@@ -65,6 +70,21 @@ class HomeViewModel @Inject constructor(
 
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore
+
+    private val _minervaResults = MutableStateFlow<List<MinervaRom>>(emptyList())
+    val minervaResults: StateFlow<List<MinervaRom>> = _minervaResults.asStateFlow()
+
+    private val _minervaLoading = MutableStateFlow(false)
+    val minervaLoading: StateFlow<Boolean> = _minervaLoading.asStateFlow()
+
+    private val _minervaError = MutableStateFlow<String?>(null)
+    val minervaError: StateFlow<String?> = _minervaError.asStateFlow()
+
+    private val _minervaHasMore = MutableStateFlow(false)
+    val minervaHasMore: StateFlow<Boolean> = _minervaHasMore.asStateFlow()
+
+    private var minervaOffset = 0
+    private val minervaPageSize = 100
 
     private var currentOffset = 0
     private val pageSize = 100
@@ -204,6 +224,70 @@ class HomeViewModel @Inject constructor(
         }
 
         _isLoadingMore.value = false
+    }
+
+
+    /**
+     * Search MiNERVA for one explicitly selected console. The console name comes from
+     * Milou's configured console record and is passed as MiNERVA's exact filter value.
+     */
+    suspend fun searchMinerva(reset: Boolean = true) {
+        if (_minervaLoading.value) return
+        val selected = _selectedConsoles.value
+        if (selected.size != 1) {
+            _minervaResults.value = emptyList()
+            _minervaHasMore.value = false
+            _minervaError.value = "Select exactly one system in Console filters to browse MiNERVA."
+            return
+        }
+        val console = _consoles.value.firstOrNull { it.id == selected.single() }
+        if (console == null) {
+            _minervaError.value = "That system is not available in Milou's console list."
+            return
+        }
+
+        if (reset) {
+            minervaOffset = 0
+            _minervaResults.value = emptyList()
+        }
+        _minervaLoading.value = true
+        _minervaError.value = null
+        try {
+            val page = minervaArchiveService.search(
+                query = _searchQuery.value,
+                console = console.name,
+                offset = minervaOffset,
+                pageSize = minervaPageSize
+            )
+            if (reset) _minervaResults.value = page else _minervaResults.value += page
+            minervaOffset += minervaPageSize
+            _minervaHasMore.value = page.size >= minervaPageSize
+        } catch (error: Exception) {
+            _minervaError.value = error.message ?: "MiNERVA search failed. Try again."
+        } finally {
+            _minervaLoading.value = false
+        }
+    }
+
+    suspend fun startMinervaDownload(rom: MinervaRom, context: Context): Boolean {
+        val selected = _selectedConsoles.value
+        if (selected.size != 1) {
+            ToastUtil.showError(context, "Select exactly one system before downloading.")
+            return false
+        }
+        val downloadDirectory = settingsRepository.downloadDirectory.first()
+        if (downloadDirectory.isEmpty() || !StorageHelper.isValidUri(context, downloadDirectory)) {
+            ToastUtil.showError(context, "Set and grant access to a download folder in settings first.")
+            return false
+        }
+        return try {
+            val file = minervaTorrentFileResolver.resolve(rom, selected.single())
+            downloadService.startDownload(file)
+            true
+        } catch (error: Exception) {
+            ToastUtil.showError(context, error.message ?: "Could not prepare this MiNERVA file.")
+            false
+        }
     }
 
     suspend fun startDownload(fileWithTags: DownloadableFileWithTags, context: Context) {
