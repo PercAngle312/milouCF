@@ -51,7 +51,7 @@
     
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_download_directory">Download directory</string>
+    <string name="settings_download_directory">ROMs folder</string>
     <string name="settings_pick_folder">Pick folder</string>
     <string name="settings_separate_by_console">Separate subfolders by console</string>
     <string name="settings_auto_unzip">Auto-unzip files</string>
