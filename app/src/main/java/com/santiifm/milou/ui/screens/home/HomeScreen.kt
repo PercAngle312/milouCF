@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,6 +58,10 @@ fun HomeScreen(
     val minervaLoading by viewModel.minervaLoading.collectAsState()
     val minervaError by viewModel.minervaError.collectAsState()
     val minervaHasMore by viewModel.minervaHasMore.collectAsState()
+    val selectedMinervaRom by viewModel.selectedMinervaRom.collectAsState()
+    val gameSynopsis by viewModel.gameSynopsis.collectAsState()
+    val synopsisLoading by viewModel.synopsisLoading.collectAsState()
+    val synopsisError by viewModel.synopsisError.collectAsState()
     var isMinervaMode by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(true) }
 
@@ -123,16 +130,7 @@ fun HomeScreen(
                         error = minervaError,
                         hasMore = minervaHasMore,
                         onRomClick = { rom ->
-                            if (selectedConsole != null) {
-                                scope.launch {
-                                    if (viewModel.startMinervaDownload(rom, context)) {
-                                        snackbarHostState.showSnackbar(
-                                            message = "Preparing \"${rom.title}\" from MiNERVA",
-                                            duration = androidx.compose.material3.SnackbarDuration.Short
-                                        )
-                                    }
-                                }
-                            }
+                            if (selectedConsole != null) viewModel.openMinervaDetails(rom)
                         },
                         onLoadMore = { scope.launch { viewModel.searchMinerva(reset = false) } }
                     )
@@ -162,6 +160,42 @@ fun HomeScreen(
                     }
                 )
                 }
+            }
+            if (selectedMinervaRom != null) {
+                val rom = selectedMinervaRom!!
+                AlertDialog(
+                    onDismissRequest = { viewModel.closeMinervaDetails() },
+                    title = { Text(rom.title) },
+                    text = {
+                        Column {
+                            Text("NTSC-U")
+                            if (synopsisLoading) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                                    Text("Looking up online synopsis…", modifier = Modifier.padding(start = 8.dp))
+                                }
+                            } else if (gameSynopsis != null) {
+                                Text(gameSynopsis!!.description, style = MaterialTheme.typography.bodyMedium)
+                                Text("Source: Wikipedia", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp))
+                            } else if (synopsisError != null) {
+                                Text(synopsisError!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            scope.launch {
+                                if (viewModel.startMinervaDownload(rom, context)) {
+                                    viewModel.closeMinervaDetails()
+                                    snackbarHostState.showSnackbar(message = "Preparing ${rom.title} from MiNERVA")
+                                }
+                            }
+                        }) { Text("Download") }
+                    },
+                    dismissButton = { TextButton(onClick = { viewModel.closeMinervaDetails() }) { Text("Close") } }
+                )
             }
         }
     }
