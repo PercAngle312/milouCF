@@ -73,6 +73,30 @@ class MinervaArchiveService @Inject constructor() {
     companion object {
         const val API_BASE = "https://minerva-archive.org/v1/api/rom/search"
         const val PAGE_SIZE = 100
+
+        /**
+         * Milou's bundled console IDs mapped to MiNERVA's own filter vocabulary.
+         * These are not interchangeable with Milou's short display names.
+         */
+        fun consoleFilterFor(consoleId: String): String? = when (consoleId.lowercase()) {
+            "nintendo_gameboy_advance" -> "Nintendo Game Boy Advance"
+            "nintendo_gameboy_color" -> "Nintendo Game Boy Color"
+            "nintendo_gameboy" -> "Nintendo Game Boy"
+            "nintendo_super_nintendo_entertainment_system" -> "Nintendo Super Famicom & Super Entertainment System"
+            "nintendo_nintendo_64" -> "Nintendo 64"
+            "nintendo_nintendo_entertainment_system" -> "Nintendo Entertainment System"
+            "nintendo_nintendo_ds" -> "Nintendo DS"
+            "nintendo_nintendo_3ds" -> "Nintendo 3DS"
+            "nintendo_gamecube" -> "Nintendo GameCube"
+            "sony_playstation_portable" -> "Sony PlayStation Portable"
+            "sony_playstation_2" -> "Sony PlayStation 2"
+            "sony_playstation" -> "Sony PlayStation"
+            "sega_master_system" -> "Sega Master System"
+            "sega_genesis" -> "Sega Mega Drive"
+            "sega_dreamcast" -> "Sega Dreamcast"
+            "sega_cd" -> "Sega CD"
+            else -> null
+        }
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 45_000
         private const val TAG = "MinervaArchive"
