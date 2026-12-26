@@ -48,7 +48,7 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/milou-release.jks"
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/milou-release.p12"
           chmod 600 "$RUNNER_TEMP/milou-release.jks"
 
       - name: Calculate Android version
@@ -65,7 +65,7 @@ jobs:
 
       - name: Build signed release APK
         env:
-          MILOU_KEYSTORE_FILE: ${{ runner.temp }}/milou-release.jks
+          MILOU_KEYSTORE_FILE: ${{ runner.temp }}/milou-release.p12
           MILOU_KEYSTORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
           MILOU_KEY_ALIAS: ${{ secrets.MILOU_KEY_ALIAS }}
           MILOU_KEY_PASSWORD: ${{ secrets.MILOU_KEY_PASSWORD }}
