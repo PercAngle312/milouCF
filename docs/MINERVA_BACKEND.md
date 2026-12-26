@@ -27,7 +27,7 @@ MiNERVA search results provide a magnet for a **collection torrent**, not a dire
 
 The resolver now fetches torrent metadata through Milou's existing `TorrentMetadataFetcher`, matches the exact archive path (accepting case-insensitive matches only when unique), and creates the existing `DownloadableFileEntity` with the selected torrent file index. Milou's existing `TorrentDownloadService` then sets unselected files to IGNORE and only prioritizes actively selected file indexes. A missing or ambiguous path fails closed.
 
-The remaining app work is to expose MiNERVA results in the home-screen catalog and hand the resolved entity to the existing download service. End-to-end behavior still needs a real-device test.
+The home screen now has a separate MiNERVA NTSC-U source. It uses the existing console filter and requires exactly one selected system, then searches with that console's configured name. Selecting a result resolves its exact archive path to a torrent file index before passing the entity to Milou's existing download service. End-to-end behavior still needs a successful CI build and real-device test.
 
 ## Current implementation status
 
@@ -35,7 +35,7 @@ The remaining app work is to expose MiNERVA results in the home-screen catalog a
 - Parser and filtering unit tests: added.
 - Exact-path torrent metadata resolver and path-selection tests: implemented.
 - Reuse of existing selective torrent priority engine: wired at the download-entity boundary; end-to-end validation pending.
-- Home-screen MiNERVA catalog wiring: pending.
+- Separate home-screen MiNERVA catalog and per-console search: implemented; CI validation pending.
 - Real-device download and storage validation: pending.
 
 No ROM files are bundled with Milou. The app stores catalog metadata and downloads only after the user explicitly selects an item.
