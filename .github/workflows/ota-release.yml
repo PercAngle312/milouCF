@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, for example v1.0.6"
+        description: "Release tag, for example v1.0.8"
         required: true
         type: string
 
@@ -45,12 +45,27 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore private release signing key
+      - name: Restore and validate private release signing key
         env:
           KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
         run: |
-          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/milou-release.p12"
+          # Remove copy/paste whitespace and non-Base64 separators, then restore padding.
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | tr -cd 'A-Za-z0-9+/=' > "$RUNNER_TEMP/milou-release.b64"
+          LENGTH=$(wc -c < "$RUNNER_TEMP/milou-release.b64")
+          REMAINDER=$((LENGTH % 4))
+          if [ "$REMAINDER" -eq 1 ]; then
+            echo "Signing-key secret is not valid Base64; its contents are incomplete."
+            exit 1
+          elif [ "$REMAINDER" -eq 2 ]; then
+            printf '==' >> "$RUNNER_TEMP/milou-release.b64"
+          elif [ "$REMAINDER" -eq 3 ]; then
+            printf '=' >> "$RUNNER_TEMP/milou-release.b64"
+          fi
+          base64 --decode "$RUNNER_TEMP/milou-release.b64" > "$RUNNER_TEMP/milou-release.p12"
           chmod 600 "$RUNNER_TEMP/milou-release.p12"
+          openssl pkcs12 -in "$RUNNER_TEMP/milou-release.p12" -noout -passin env:STORE_PASSWORD
+          echo "Signing key decoded and PKCS12 integrity verified."
 
       - name: Calculate Android version
         id: version
