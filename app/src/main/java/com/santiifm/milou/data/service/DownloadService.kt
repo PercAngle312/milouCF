@@ -195,8 +195,10 @@ class DownloadService @Inject constructor(
                 delay(500)
                 waitedMs += 500
             }
-            if (internalFile.length() < expectedSize) {
-                Log.w(TAG, "Disk flush incomplete for ${file.fileName}: ${internalFile.length()}/$expectedSize bytes written")
+            if (internalFile.length() != expectedSize) {
+                throw IllegalStateException(
+                    "Torrent file is incomplete: ${internalFile.length()}/$expectedSize bytes."
+                )
             }
 
             val subPath = downloadFileManager.getSubPath(file)
@@ -209,22 +211,27 @@ class DownloadService @Inject constructor(
                 val extracted = archiveExtractorService.extractArchiveFile(
                     context, internalFile, downloadDirUri, subPath
                 )
-                if (extracted.isNotEmpty()) {
-                    extractedFilesMap[file.fileName] = extracted
-                } else {
-                    Log.w(TAG, "Extraction produced no files for ${file.fileName}")
+                if (extracted.isEmpty()) {
+                    throw IllegalStateException("Archive extraction produced no files.")
                 }
+                extractedFilesMap[file.fileName] = extracted
             } else {
                 // Non-archive or auto-unzip disabled: copy directly from cache to SAF
                 val documentFile = downloadFileManager.createDocumentFile(file, downloadDirUri.toString(), subPath)
                     ?: throw Exception("Failed to create destination file in storage.")
                 Log.d(TAG, "Copying torrent file to SAF: ${documentFile.uri}")
                 updateStatus(file.fileName, DownloadStatus.COPYING)
-                context.contentResolver.openOutputStream(documentFile.uri)?.use { out ->
-                    BufferedOutputStream(out, Constants.EXTRACTION_BUFFER_SIZE).use { buffOut ->
-                        internalFile.inputStream().use { it.copyTo(buffOut, Constants.EXTRACTION_BUFFER_SIZE) }
-                    }
-                } ?: throw Exception("Could not open output stream for ${documentFile.uri}")
+                val copied = internalFile.inputStream().use { input ->
+                    context.contentResolver.openOutputStream(documentFile.uri)?.use { out ->
+                        BufferedOutputStream(out, Constants.EXTRACTION_BUFFER_SIZE).use { buffOut ->
+                            input.copyTo(buffOut, Constants.EXTRACTION_BUFFER_SIZE)
+                        }
+                    } ?: throw Exception("Could not open output stream for ${documentFile.uri}")
+                }
+                if (copied != expectedSize) {
+                    downloadFileManager.deleteFile(documentFile)
+                    throw IllegalStateException("Only $copied of $expectedSize bytes were saved.")
+                }
             }
 
             // Clean up cache
@@ -238,6 +245,8 @@ class DownloadService @Inject constructor(
             updateStatus(file.fileName, DownloadStatus.COMPLETED)
             checkServiceLifecycle()
 
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error processing torrent file for ${file.fileName}: ${e.message}", e)
             updateStatus(file.fileName, DownloadStatus.FAILED)
@@ -283,6 +292,11 @@ class DownloadService @Inject constructor(
                 ?: throw Exception("Failed to open output stream for ${documentFile.uri}")
 
             streamWithProgress(inputStream, outputStream, file, speedLimit, contentLength)
+            outputStream.flush()
+            outputStream.close()
+            outputStream = null
+            inputStream.close()
+            inputStream = null
             handlePostDownload(file, documentFile, subPath)
 
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -320,7 +334,7 @@ class DownloadService @Inject constructor(
             if (bytesRead == -1) break
             if (downloadJobs[file.fileName]?.isCancelled == true) {
                 updateStatus(file.fileName, DownloadStatus.STOPPED)
-                return
+                throw kotlinx.coroutines.CancellationException("Download cancelled")
             }
 
             output.write(buffer, 0, bytesRead)
@@ -348,6 +362,9 @@ class DownloadService @Inject constructor(
                 lastUpdateTime = now
                 lastDownloaded = downloaded
             }
+        }
+        if (contentLength > 0L && downloaded != contentLength) {
+            throw IllegalStateException("Incomplete HTTP download: $downloaded/$contentLength bytes.")
         }
     }
 
