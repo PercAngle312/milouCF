@@ -245,6 +245,11 @@ class HomeViewModel @Inject constructor(
             _minervaError.value = "That system is not available in Milou's console list."
             return
         }
+        val minervaConsole = MinervaArchiveService.consoleFilterFor(console.id)
+        if (minervaConsole == null) {
+            _minervaError.value = "MiNERVA does not currently have a mapped catalog for ${console.name}."
+            return
+        }
 
         if (reset) {
             minervaOffset = 0
@@ -255,7 +260,7 @@ class HomeViewModel @Inject constructor(
         try {
             val page = minervaArchiveService.search(
                 query = _searchQuery.value,
-                console = console.name,
+                console = minervaConsole,
                 offset = minervaOffset,
                 pageSize = minervaPageSize
             )
