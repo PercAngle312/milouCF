@@ -134,6 +134,17 @@ class HomeViewModel @Inject constructor(
     private val pageSize = 100
 
     init {
+        // Keep the console picker live while first-run default sources are inserted.
+        // This lets the cover browser populate immediately instead of waiting for the
+        // initial scrape of every source to finish.
+        viewModelScope.launch {
+            consoleRepository.getAllConsoles().collect { allConsoles ->
+                _consoles.value = allConsoles.sortedBy {
+                    ConsoleFormatter.getConsoleDisplayName(it.id)
+                }
+            }
+        }
+
         viewModelScope.launch {
             combine(
                 combine(_searchQuery, _selectedConsoles, _activeTags) { q, c, t -> Triple(q, c, t) },
