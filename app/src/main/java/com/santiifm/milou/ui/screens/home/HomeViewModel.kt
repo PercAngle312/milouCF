@@ -263,21 +263,30 @@ class HomeViewModel @Inject constructor(
         _minervaLoading.value = true
         _minervaError.value = null
         try {
-            val pages = minervaConsoles.map { filterName ->
-                minervaArchiveService.searchPage(
-                    query = _searchQuery.value,
-                    console = filterName,
-                    offset = minervaOffset,
-                    pageSize = minervaPageSize
-                )
+            val pageResults: List<MinervaRom>
+            val moreAvailable: Boolean
+            if (_searchQuery.value.isBlank() && reset) {
+                // Selecting a console opens its complete NTSC-U cover catalog automatically.
+                pageResults = minervaArchiveService.searchEntireCatalog(console.id)
+                moreAvailable = false
+            } else {
+                val pages = minervaConsoles.map { filterName ->
+                    minervaArchiveService.searchPage(
+                        query = _searchQuery.value,
+                        console = filterName,
+                        offset = minervaOffset,
+                        pageSize = minervaPageSize
+                    )
+                }
+                pageResults = pages.flatMap { it.results }.distinctBy { it.archivePath }
+                moreAvailable = pages.any { it.hasMore }
             }
-            val pageResults = pages.flatMap { it.results }.distinctBy { it.archivePath }
             if (requestId == minervaRequestId) {
                 if (reset) _minervaResults.value = pageResults else {
                     _minervaResults.value = (_minervaResults.value + pageResults).distinctBy { it.archivePath }
                 }
-                minervaOffset += minervaPageSize
-                _minervaHasMore.value = pages.any { it.hasMore }
+                if (moreAvailable) minervaOffset += minervaPageSize
+                _minervaHasMore.value = moreAvailable
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
