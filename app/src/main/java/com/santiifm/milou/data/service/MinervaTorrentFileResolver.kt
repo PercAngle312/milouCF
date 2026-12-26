@@ -1,7 +1,6 @@
 package com.santiifm.milou.data.service
 
 import com.santiifm.milou.data.local.entity.DownloadableFileEntity
-import org.libtorrent4j.TorrentInfo
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,7 +28,7 @@ class MinervaTorrentFileResolver @Inject constructor(
                 "MiNERVA path was not found uniquely in its collection torrent: ${rom.archivePath}"
             )
 
-        val fileName = paths[fileIndex].replace('\\\\', '/').substringAfterLast('/')
+        val fileName = paths[fileIndex].replace(92.toChar(), '/').substringAfterLast('/')
         val size = info.files().fileSize(fileIndex)
         require(size > 0L) { "Selected torrent entry has no data: ${rom.archivePath}" }
 
@@ -52,7 +51,7 @@ class MinervaTorrentFileResolver @Inject constructor(
          * selection of a similarly named sibling.
          */
         internal fun findExactFileIndex(paths: List<String>, archivePath: String): Int? {
-            fun normalize(path: String) = path.replace('\\\\', '/').removePrefix("./").trimStart('/')
+            fun normalize(path: String) = path.replace(92.toChar(), '/').removePrefix("./").trimStart('/')
 
             val expected = normalize(archivePath)
             val exact = paths.indices.filter { normalize(paths[it]) == expected }
