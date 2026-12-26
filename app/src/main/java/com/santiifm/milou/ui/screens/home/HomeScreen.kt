@@ -3,6 +3,7 @@ package com.santiifm.milou.ui.screens.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +12,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.santiifm.milou.R
 import com.santiifm.milou.ui.screens.home.components.RomList
+import com.santiifm.milou.ui.screens.home.components.MinervaRomList
 import com.santiifm.milou.ui.screens.home.components.SearchSection
 import kotlinx.coroutines.launch
 
@@ -42,7 +47,19 @@ fun HomeScreen(
     val results by viewModel.results.collectAsState()
     val hasMoreResults by viewModel.hasMoreResults.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+    val selectedConsoles by viewModel.selectedConsoles.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val consoles by viewModel.consoles.collectAsState()
+    val minervaResults by viewModel.minervaResults.collectAsState()
+    val minervaLoading by viewModel.minervaLoading.collectAsState()
+    val minervaError by viewModel.minervaError.collectAsState()
+    val minervaHasMore by viewModel.minervaHasMore.collectAsState()
+    var isMinervaMode by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(true) }
+
+    LaunchedEffect(isMinervaMode, searchQuery, selectedConsoles, consoles) {
+        if (isMinervaMode) viewModel.searchMinerva()
+    }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarJob = remember { mutableStateOf<Job?>(null) }
@@ -82,8 +99,43 @@ fun HomeScreen(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { isMinervaMode = false }) {
+                        Text(if (!isMinervaMode) "Milou library ✓" else "Milou library")
+                    }
+                    TextButton(onClick = { isMinervaMode = true }) {
+                        Text(if (isMinervaMode) "MiNERVA NTSC-U ✓" else "MiNERVA NTSC-U")
+                    }
+                }
                 SearchSection(viewModel = viewModel, modifier = Modifier)
 
+                if (isMinervaMode) {
+                    val selectedConsole = consoles.firstOrNull { it.id in selectedConsoles }
+                    MinervaRomList(
+                        roms = minervaResults,
+                        consoleId = selectedConsole?.id.orEmpty(),
+                        consoleName = selectedConsole?.name ?: "Select one system",
+                        loading = minervaLoading,
+                        error = minervaError,
+                        hasMore = minervaHasMore,
+                        onRomClick = { rom ->
+                            if (selectedConsole != null) {
+                                scope.launch {
+                                    if (viewModel.startMinervaDownload(rom, context)) {
+                                        snackbarHostState.showSnackbar(
+                                            message = "Preparing \"${rom.title}\" from MiNERVA",
+                                            duration = androidx.compose.material3.SnackbarDuration.Short
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        onLoadMore = { scope.launch { viewModel.searchMinerva(reset = false) } }
+                    )
+                } else {
                 RomList(
                     library = results,
                     getConsoleName = getConsoleName,
@@ -108,6 +160,7 @@ fun HomeScreen(
                         }
                     }
                 )
+                }
             }
         }
     }
