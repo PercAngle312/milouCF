@@ -37,6 +37,14 @@ class MinervaArchiveServiceTest {
             MinervaArchiveService.consoleFiltersFor("nintendo_gamecube")
         )
         assertEquals(
+            listOf("Nintendo Entertainment System", "Nintendo Famicom"),
+            MinervaArchiveService.consoleFiltersFor("nintendo_nintendo_entertainment_system")
+        )
+        assertEquals(
+            listOf("Super Nintendo Entertainment System", "Nintendo Super Famicom"),
+            MinervaArchiveService.consoleFiltersFor("nintendo_super_nintendo_entertainment_system")
+        )
+        assertEquals(
             listOf("Sony PlayStation 2"),
             MinervaArchiveService.consoleFiltersFor("sony_playstation_2")
         )
