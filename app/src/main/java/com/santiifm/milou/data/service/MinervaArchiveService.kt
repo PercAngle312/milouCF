@@ -121,7 +121,7 @@ class MinervaArchiveService @Inject constructor() {
                 return when {
                     " (usa)." in name || "(usa)" in name -> 0
                     "(us)" in name -> 1
-                    Regex("""\\b(rev(ision)?|v[0-9]+)""").containsMatchIn(name) -> 3
+                    Regex("""\b(rev(ision)?|v[0-9]+)""").containsMatchIn(name) -> 3
                     else -> 2
                 }
             }
