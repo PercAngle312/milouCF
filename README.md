@@ -11,6 +11,9 @@ Check the [releases](https://github.com/santiifm/milou/releases)
 Milou scrapes game data from .torrent files or magnet links, provides search and filtering, and handles downloads with automatic archive extraction. The app comes prepackaged with some ROMs to quickly get started. To get an idea of how indexing and tagging works, for example: a torrent file called **Burnout Paradise (En,Es,Fr) (NTSC).zip** becomes **Name: Burnout Paradise, Tags: [Languages: [Es, En, Fr], Region: [NTSC], Console: XBOX 360, Manufacturer: Microsoft, Extension: .zip]**
 
 ### Core Features
+- **Cover Art Browser**: Browse indexed games in a responsive cover-art grid or switch back to the compact list view.
+- **Automatic Box Art**: Looks up named box art from the Libretro thumbnail collections for supported consoles; missing artwork falls back to a clear placeholder.
+- **Artwork Caching**: Coil handles image loading and caching so previously viewed covers do not need to be fetched every time.
 - **Automatic Indexing and Tagging**: By adding a source the app will automatically index and tag each file in the torrent making for easier filtering and sorting.
 - **Search & Filter**: Find games by name, console, region, or content type
 - **Download Management**: Background downloads with progress tracking
