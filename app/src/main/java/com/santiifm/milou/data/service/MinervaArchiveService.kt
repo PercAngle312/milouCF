@@ -115,9 +115,9 @@ class MinervaArchiveService @Inject constructor() {
         fun deduplicateGames(roms: Iterable<MinervaRom>): List<MinervaRom> {
             fun key(rom: MinervaRom): String =
                 rom.fileName
-                    .replace(Regex("""\\.[A-Za-z0-9]{1,8}$"""), "")
-                    .replace(Regex("""\\s*\\((?:USA|US)(?:[^)]*)\\)""", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("""\\s*\\[[^]]*]"""), "")
+                    .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
+                    .replace(Regex("""\s*\((?:USA|US)(?:[^)]*)\)""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\s*\[[^]]*]"""), "")
                     .lowercase()
                     .replace(Regex("[^a-z0-9]"), "")
             fun preference(rom: MinervaRom): Int {
