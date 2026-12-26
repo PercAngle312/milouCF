@@ -173,12 +173,13 @@ data class MinervaRom(
     val isExcludedRelease: Boolean
         get() {
             val name = fileName.lowercase()
-            val blocked = listOf(
-                "hack", "prototype", "proto", "beta", "demo", "translation",
-                "translated", "pirate", "unlicensed", "homebrew", "sample"
+            val blockedPatterns = listOf(
+                "hacks?", "protos?", "prototypes?", "betas?", "demos?",
+                "translations?", "translated", "pirated?", "unlicensed",
+                "homebrew", "samples?", "unofficial"
             )
-            return blocked.any { token ->
-                Regex("(?:^|[\\s._(-])${Regex.escape(token)}(?:$|[\\s._)-])", RegexOption.IGNORE_CASE)
+            return blockedPatterns.any { pattern ->
+                Regex("(?:^|[\\s._(-])(?:$pattern)(?:$|[\\s._)-])", RegexOption.IGNORE_CASE)
                     .containsMatchIn(name)
             }
         }
