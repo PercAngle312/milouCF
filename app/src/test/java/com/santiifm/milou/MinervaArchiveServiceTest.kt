@@ -31,6 +31,23 @@ class MinervaArchiveServiceTest {
     }
 
     @Test
+    fun mapsMilouConsoleIdsToMiNERVAConsoleFilterNames() {
+        assertEquals(
+            "Nintendo GameCube",
+            MinervaArchiveService.consoleFilterFor("nintendo_gamecube")
+        )
+        assertEquals(
+            "Sony PlayStation 2",
+            MinervaArchiveService.consoleFilterFor("sony_playstation_2")
+        )
+        assertEquals(
+            "Sega Mega Drive",
+            MinervaArchiveService.consoleFilterFor("sega_genesis")
+        )
+        assertEquals(null, MinervaArchiveService.consoleFilterFor("rompacks_proper_romsets"))
+    }
+
+    @Test
     fun acceptsUsRegionAndRejectsOtherRegions() {
         assertTrue(rom("Game (US).zip").isNtscU)
         assertTrue(rom("Game (USA, Europe).zip").isNtscU)
