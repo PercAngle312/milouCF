@@ -84,6 +84,7 @@ class HomeViewModel @Inject constructor(
     val minervaHasMore: StateFlow<Boolean> = _minervaHasMore.asStateFlow()
 
     private var minervaOffset = 0
+    private var minervaRequestId = 0L
     private val minervaPageSize = 100
 
     private var currentOffset = 0
@@ -232,7 +233,8 @@ class HomeViewModel @Inject constructor(
      * Milou's configured console record and is passed as MiNERVA's exact filter value.
      */
     suspend fun searchMinerva(reset: Boolean = true) {
-        if (_minervaLoading.value) return
+        if (!reset && _minervaLoading.value) return
+        val requestId = ++minervaRequestId
         val selected = _selectedConsoles.value
         if (selected.size != 1) {
             _minervaResults.value = emptyList()
@@ -264,13 +266,19 @@ class HomeViewModel @Inject constructor(
                 offset = minervaOffset,
                 pageSize = minervaPageSize
             )
-            if (reset) _minervaResults.value = page.results else _minervaResults.value += page.results
-            minervaOffset += minervaPageSize
-            _minervaHasMore.value = page.hasMore
+            if (requestId == minervaRequestId) {
+                if (reset) _minervaResults.value = page.results else _minervaResults.value += page.results
+                minervaOffset += minervaPageSize
+                _minervaHasMore.value = page.hasMore
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
-            _minervaError.value = error.message ?: "MiNERVA search failed. Try again."
+            if (requestId == minervaRequestId) {
+                _minervaError.value = error.message ?: "MiNERVA search failed. Try again."
+            }
         } finally {
-            _minervaLoading.value = false
+            if (requestId == minervaRequestId) _minervaLoading.value = false
         }
     }
 
