@@ -40,6 +40,7 @@ import androidx.navigation.NavController
 import com.santiifm.milou.R
 import com.santiifm.milou.ui.screens.home.components.RomList
 import com.santiifm.milou.ui.screens.home.components.MinervaRomList
+import com.santiifm.milou.ui.screens.home.components.MinervaConsoleFilterButton
 import com.santiifm.milou.ui.screens.home.components.SearchSection
 import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
@@ -123,6 +124,18 @@ fun HomeScreen(
                     }
                 }
                 SearchSection(viewModel = viewModel, modifier = Modifier)
+
+                if (isMinervaMode) {
+                    MinervaConsoleFilterButton(
+                        consoles = consoles,
+                        selectedConsoleId = consoles.firstOrNull { it.id in selectedConsoles }?.id,
+                        onSelectConsole = { consoleId ->
+                            viewModel.clearConsoleFilters()
+                            viewModel.toggleConsoleFilter(consoleId)
+                        },
+                        onClearSelection = { viewModel.clearConsoleFilters() }
+                    )
+                }
 
                 if (isMinervaMode) {
                     val selectedConsole = consoles.firstOrNull { it.id in selectedConsoles }
