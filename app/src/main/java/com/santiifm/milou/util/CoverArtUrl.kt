@@ -47,6 +47,9 @@ object CoverArtUrl {
     internal fun normalizeTitle(gameName: String): String {
         val title = gameName.trim()
             .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
+            // Archive filenames may include dump-quality tags such as [!] or [b1]
+            // that are not part of Libretro's Named_Boxarts filenames.
+            .replace(Regex("""\s*\[[^]]*]"""), "")
             .trim()
 
         // Libretro replaces filesystem-reserved characters with underscores
