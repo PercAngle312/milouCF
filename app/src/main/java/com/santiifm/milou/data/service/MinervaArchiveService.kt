@@ -100,12 +100,37 @@ class MinervaArchiveService @Inject constructor() {
                     offset += PAGE_SIZE
                 }
             }
-            merged.values.sortedBy { it.title.lowercase() }
+            deduplicateGames(merged.values)
         }
 
     companion object {
         const val API_BASE = "https://minerva-archive.org/v1/api/rom/search"
         const val PAGE_SIZE = 100
+
+        /**
+         * Different MiNERVA archive paths can describe the same USA release
+         * (for example, alternate collection folders or revision-labelled copies).
+         * Keep one representative per normalized game title for a clean catalog.
+         */
+        fun deduplicateGames(roms: Iterable<MinervaRom>): List<MinervaRom> {
+            fun key(rom: MinervaRom): String =
+                rom.title.lowercase()
+                    .replace(Regex("[^a-z0-9]"), "")
+            fun preference(rom: MinervaRom): Int {
+                val name = rom.fileName.lowercase()
+                return when {
+                    " (usa)." in name || "(usa)" in name -> 0
+                    "(us)" in name -> 1
+                    Regex("""\\b(rev(ision)?|v[0-9]+)""").containsMatchIn(name) -> 3
+                    else -> 2
+                }
+            }
+            return roms
+                .groupBy(::key)
+                .values
+                .mapNotNull { copies -> copies.minByOrNull(::preference) }
+                .sortedBy { it.title.lowercase() }
+        }
 
         /**
          * Milou's bundled console IDs mapped to MiNERVA's own filter vocabulary.
