@@ -102,17 +102,21 @@ class TorrentProgressBridge @Inject constructor(
 
             val currentItem = progressTracker.downloads.value.find { it.fileName == fileName }
             val currentStatus = currentItem?.status
+            val isProcessingOrFinal = currentStatus == DownloadStatus.COMPLETED ||
+                currentStatus == DownloadStatus.COPYING ||
+                currentStatus == DownloadStatus.UNZIPPING ||
+                currentStatus == DownloadStatus.FAILED ||
+                currentStatus == DownloadStatus.STOPPED
 
             when {
-                isFinished && currentStatus != DownloadStatus.COMPLETED &&
-                currentStatus != DownloadStatus.UNZIPPING -> {
+                isFinished && currentStatus == DownloadStatus.DOWNLOADING -> {
                     progressTracker.updateDownloadStatus(fileName, DownloadStatus.COMPLETED)
                 }
-                isChecking -> {
-                    if (currentStatus != DownloadStatus.DOWNLOADING)
-                        progressTracker.updateDownloadStatus(fileName, DownloadStatus.DOWNLOADING)
+                isChecking && !isProcessingOrFinal && currentStatus != DownloadStatus.DOWNLOADING -> {
+                    progressTracker.updateDownloadStatus(fileName, DownloadStatus.DOWNLOADING)
                 }
-                !isFinished && !isChecking && currentStatus != DownloadStatus.DOWNLOADING -> {
+                !isFinished && !isChecking && !isProcessingOrFinal &&
+                    currentStatus != DownloadStatus.DOWNLOADING -> {
                     progressTracker.updateDownloadStatus(fileName, DownloadStatus.DOWNLOADING)
                 }
             }
@@ -159,8 +163,7 @@ class TorrentProgressBridge @Inject constructor(
             .filter { (_, info) -> info.handle.infoHash() == handle.infoHash() }
             .forEach { (fn, _) ->
                 val currentItem = progressTracker.downloads.value.find { it.fileName == fn }
-                if (currentItem?.status != DownloadStatus.UNZIPPING &&
-                    currentItem?.status != DownloadStatus.COMPLETED) {
+                if (currentItem?.status == DownloadStatus.DOWNLOADING) {
                     progressTracker.updateDownloadStatus(fn, DownloadStatus.COMPLETED)
                     Log.i(TAG, "Torrent finished: $fn — Now moving")
                 }
