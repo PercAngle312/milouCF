@@ -15,13 +15,22 @@ android {
         applicationId = "com.santiifm.milou"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.5"
+        versionCode = System.getenv("MILOU_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("MILOU_VERSION_NAME") ?: "1.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("MILOU_KEYSTORE_FILE") ?: "milou-release.jks")
+            storePassword = System.getenv("MILOU_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("MILOU_KEY_ALIAS")
+            keyPassword = System.getenv("MILOU_KEY_PASSWORD")
         }
     }
 
@@ -33,7 +42,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
