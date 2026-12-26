@@ -10,7 +10,7 @@ Supported query parameters used by the client:
 - `offset`: result offset (100-row API pages)
 - `tokenised`: `false`
 - `group`: empty unless a collection group is explicitly selected
-- `console`: exact MiNERVA console filter; Milou maps its bundled console IDs to MiNERVA's long-form names
+- `console`: exact MiNERVA console filter; Milou maps its bundled console IDs to MiNERVA's verified filter names, including alternate names where one platform has multiple archive labels
 - `region`: `USA`
 
 The response rows expose `id`, `full_path`, `magnet`, and `so_id`. The client preserves the exact `full_path` because it is required to select the intended file from the collection torrent.
@@ -31,7 +31,7 @@ The home screen now has a separate MiNERVA NTSC-U source. It uses the existing c
 
 ## Current implementation status
 
-- MiNERVA API client, per-console filter mapping, pagination, and NTSC-U/release filtering: implemented.
+- MiNERVA API client, per-console multi-alias filter mapping, pagination, and NTSC-U/release filtering: implemented.
 - Parser and filtering unit tests: added.
 - Exact-path torrent metadata resolver and path-selection tests: implemented.
 - Reuse of existing selective torrent priority engine: wired at the download-entity boundary; end-to-end validation pending.
