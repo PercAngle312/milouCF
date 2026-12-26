@@ -258,15 +258,15 @@ class HomeViewModel @Inject constructor(
         _minervaLoading.value = true
         _minervaError.value = null
         try {
-            val page = minervaArchiveService.search(
+            val page = minervaArchiveService.searchPage(
                 query = _searchQuery.value,
                 console = minervaConsole,
                 offset = minervaOffset,
                 pageSize = minervaPageSize
             )
-            if (reset) _minervaResults.value = page else _minervaResults.value += page
+            if (reset) _minervaResults.value = page.results else _minervaResults.value += page.results
             minervaOffset += minervaPageSize
-            _minervaHasMore.value = page.size >= minervaPageSize
+            _minervaHasMore.value = page.hasMore
         } catch (error: Exception) {
             _minervaError.value = error.message ?: "MiNERVA search failed. Try again."
         } finally {
