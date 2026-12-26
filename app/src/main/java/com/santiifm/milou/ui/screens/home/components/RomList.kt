@@ -59,7 +59,7 @@ private fun formatFileSize(bytes: Long): String {
 }
 
 private fun cleanGameName(name: String): String {
-    return name.trim().replace(Regex("""\\.[A-Za-z0-9]{1,4}$"""), "").trim()
+    return name.trim().replace(Regex("""\.[A-Za-z0-9]{1,4}$"""), "").trim()
 }
 
 @Composable
