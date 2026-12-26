@@ -41,6 +41,9 @@ import com.santiifm.milou.ui.screens.home.components.RomList
 import com.santiifm.milou.ui.screens.home.components.MinervaRomList
 import com.santiifm.milou.ui.screens.home.components.SearchSection
 import kotlinx.coroutines.launch
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import com.santiifm.milou.util.CoverArtUrl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,7 +171,16 @@ fun HomeScreen(
                     title = { Text(rom.title) },
                     text = {
                         Column {
-                            Text("NTSC-U")
+                            AsyncImage(
+                                model = CoverArtUrl.forGame(
+                                    consoles.firstOrNull { it.id in selectedConsoles }?.id.orEmpty(),
+                                    rom.fileName
+                                ),
+                                contentDescription = "${rom.title} cover art",
+                                modifier = Modifier.fillMaxWidth().height(180.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Text("NTSC-U", modifier = Modifier.padding(vertical = 6.dp))
                             if (synopsisLoading) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     CircularProgressIndicator(modifier = Modifier.size(20.dp))
