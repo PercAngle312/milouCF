@@ -249,8 +249,8 @@ class HomeViewModel @Inject constructor(
             _minervaError.value = "That system is not available in Milou's console list."
             return
         }
-        val minervaConsole = MinervaArchiveService.consoleFilterFor(console.id)
-        if (minervaConsole == null) {
+        val minervaConsoles = MinervaArchiveService.consoleFiltersFor(console.id)
+        if (minervaConsoles.isEmpty()) {
             _minervaLoading.value = false
             _minervaError.value = "MiNERVA does not currently have a mapped catalog for ${console.name}."
             return
@@ -263,16 +263,21 @@ class HomeViewModel @Inject constructor(
         _minervaLoading.value = true
         _minervaError.value = null
         try {
-            val page = minervaArchiveService.searchPage(
-                query = _searchQuery.value,
-                console = minervaConsole,
-                offset = minervaOffset,
-                pageSize = minervaPageSize
-            )
+            val pages = minervaConsoles.map { filterName ->
+                minervaArchiveService.searchPage(
+                    query = _searchQuery.value,
+                    console = filterName,
+                    offset = minervaOffset,
+                    pageSize = minervaPageSize
+                )
+            }
+            val pageResults = pages.flatMap { it.results }.distinctBy { it.archivePath }
             if (requestId == minervaRequestId) {
-                if (reset) _minervaResults.value = page.results else _minervaResults.value += page.results
+                if (reset) _minervaResults.value = pageResults else {
+                    _minervaResults.value = (_minervaResults.value + pageResults).distinctBy { it.archivePath }
+                }
                 minervaOffset += minervaPageSize
-                _minervaHasMore.value = page.hasMore
+                _minervaHasMore.value = pages.any { it.hasMore }
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
