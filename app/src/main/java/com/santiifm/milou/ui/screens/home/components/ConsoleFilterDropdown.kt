@@ -46,6 +46,7 @@ fun ConsoleFilterDropdown(
     modifier: Modifier = Modifier
 ) {
     val consolesWithFiles by viewModel.consolesWithFiles.collectAsState()
+    val allConsoles by viewModel.consoles.collectAsState()
     var isExpanded by remember { mutableStateOf(true) }
     
     Box(
@@ -110,22 +111,23 @@ fun ConsoleFilterDropdown(
                         )
                     }
                     
-                    if (consolesWithFiles.isNotEmpty()) {
+                    if (allConsoles.isNotEmpty()) {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 4.dp),
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                         )
-                        
+
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .wrapContentHeight(),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            items(consolesWithFiles) { console ->
+                            items(allConsoles) { console ->
                                 val consoleName = ConsoleFormatter.getConsoleDisplayName(console.id)
                                 val isSelected = selectedConsoles.contains(console.id)
-                                
+                                val localCount = consolesWithFiles.firstOrNull { it.id == console.id }?.fileCount ?: 0
+
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -143,10 +145,8 @@ fun ConsoleFilterDropdown(
                                         modifier = Modifier.padding(start = 6.dp),
                                         style = MaterialTheme.typography.bodyMedium
                                     )
-                                    
-                                    // Show file count
                                     Text(
-                                        text = "(${console.fileCount})",
+                                        text = "($localCount local)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 2.dp)
@@ -156,7 +156,7 @@ fun ConsoleFilterDropdown(
                         }
                     } else {
                         Text(
-                            text = "No consoles with files found",
+                            text = "No systems are configured yet.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp)
