@@ -82,10 +82,12 @@ class DownloadService @Inject constructor(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 updateStatus(file.fileName, DownloadStatus.STOPPED)
+                checkServiceLifecycle()
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Download failed for ${file.fileName}: ${e.message}")
                 updateStatus(file.fileName, DownloadStatus.FAILED)
+                checkServiceLifecycle()
             } finally {
                 downloadJobs.remove(file.fileName)
             }
@@ -117,10 +119,12 @@ class DownloadService @Inject constructor(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 updateStatus(entity.fileName, DownloadStatus.STOPPED)
+                checkServiceLifecycle()
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Retry failed for ${entity.fileName}: ${e.message}")
                 updateStatus(entity.fileName, DownloadStatus.FAILED)
+                checkServiceLifecycle()
             } finally {
                 downloadJobs.remove(entity.fileName)
             }
@@ -158,8 +162,18 @@ class DownloadService @Inject constructor(
             .first { it == DownloadStatus.COMPLETED || it == DownloadStatus.FAILED || it == DownloadStatus.STOPPED }
 
         when (finalStatus) {
-            DownloadStatus.FAILED  -> { Log.e(TAG, "Torrent FAILED: ${file.fileName}"); return }
-            DownloadStatus.STOPPED -> { Log.i(TAG, "Torrent STOPPED: ${file.fileName}"); return }
+            DownloadStatus.FAILED -> {
+                Log.e(TAG, "Torrent FAILED: ${file.fileName}")
+                torrentDownloadService.finishDownload(file)
+                checkServiceLifecycle()
+                return
+            }
+            DownloadStatus.STOPPED -> {
+                Log.i(TAG, "Torrent STOPPED: ${file.fileName}")
+                torrentDownloadService.finishDownload(file)
+                checkServiceLifecycle()
+                return
+            }
             else -> moveTorrentFile(file)
         }
     }
@@ -203,7 +217,7 @@ class DownloadService @Inject constructor(
 
             val subPath = downloadFileManager.getSubPath(file)
 
-            if (ArchiveUtils.isExtractable(fileExtension) && (file.isTorrent || settingsRepository.autoUnzip.first())) {
+            if (ArchiveUtils.isExtractable(fileExtension) && settingsRepository.autoUnzip.first()) {
                 // Extract directly from cache — skips writing the compressed archive to SAF entirely.
                 // Flow: cacheDir/torrent_data/ → extraction_temp/ → SAF destination
                 Log.d(TAG, "Extracting torrent archive directly from cache: ${internalFile.name}")
@@ -250,6 +264,8 @@ class DownloadService @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error processing torrent file for ${file.fileName}: ${e.message}", e)
             updateStatus(file.fileName, DownloadStatus.FAILED)
+            torrentDownloadService.finishDownload(file)
+            checkServiceLifecycle()
         }
     }
 
