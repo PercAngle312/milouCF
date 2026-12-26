@@ -4,57 +4,54 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Builds a Libretro thumbnail URL for the named-box-art set.
+ * Builds a cover-art URL from the Libretro thumbnail repositories on GitHub.
  *
- * Archive/ROM filenames commonly carry region and dump metadata that is not
- * part of Libretro's Named_Boxarts filenames. Normalize those suffixes before
- * building the URL so e.g. "Game Name (USA).iso" resolves to "Game Name.png".
+ * The old thumbnails.libretro.com host is currently offline. The same artwork
+ * is available from the per-system libretro-thumbnails repositories through
+ * GitHub's raw-content CDN.
+ *
+ * Keep region/revision text in the ROM filename: Libretro's Named_Boxarts
+ * files commonly include suffixes such as "(USA)" in their actual filenames.
  */
 object CoverArtUrl {
-    private val thumbnailFolders = mapOf(
-        "nintendo_gameboy_advance" to "Nintendo - Game Boy Advance",
-        "nintendo_gameboy_color" to "Nintendo - Game Boy Color",
-        "nintendo_gameboy" to "Nintendo - Game Boy",
-        "nintendo_super_nintendo_entertainment_system" to "Nintendo - Super Nintendo Entertainment System",
-        "nintendo_nintendo_64" to "Nintendo - Nintendo 64",
-        "nintendo_nintendo_entertainment_system" to "Nintendo - Nintendo Entertainment System",
-        "nintendo_nintendo_ds" to "Nintendo - Nintendo DS",
-        "nintendo_nintendo_3ds" to "Nintendo - Nintendo 3DS",
-        "nintendo_gamecube" to "Nintendo - GameCube",
-        "sony_playstation_portable" to "Sony - PlayStation Portable",
-        "sony_playstation_2" to "Sony - PlayStation 2",
-        "sony_playstation" to "Sony - PlayStation",
-        "sega_master_system" to "Sega - Master System",
-        "sega_genesis" to "Sega - Mega Drive - Genesis",
-        "sega_dreamcast" to "Sega - Dreamcast",
-        "sega_cd" to "Sega - Mega-CD - Sega CD"
+    private val thumbnailRepositories = mapOf(
+        "nintendo_gameboy_advance" to "Nintendo_-_Game_Boy_Advance",
+        "nintendo_gameboy_color" to "Nintendo_-_Game_Boy_Color",
+        "nintendo_gameboy" to "Nintendo_-_Game_Boy",
+        "nintendo_super_nintendo_entertainment_system" to "Nintendo_-_Super_Nintendo_Entertainment_System",
+        "nintendo_nintendo_64" to "Nintendo_-_Nintendo_64",
+        "nintendo_nintendo_entertainment_system" to "Nintendo_-_Nintendo_Entertainment_System",
+        "nintendo_nintendo_ds" to "Nintendo_-_Nintendo_DS",
+        "nintendo_nintendo_3ds" to "Nintendo_-_Nintendo_3DS",
+        "nintendo_gamecube" to "Nintendo_-_GameCube",
+        "sony_playstation_portable" to "Sony_-_PlayStation_Portable",
+        "sony_playstation_2" to "Sony_-_PlayStation_2",
+        "sony_playstation" to "Sony_-_PlayStation",
+        "sega_master_system" to "Sega_-_Master_System",
+        "sega_genesis" to "Sega_-_Mega_Drive_-_Genesis",
+        "sega_dreamcast" to "Sega_-_Dreamcast",
+        "sega_cd" to "Sega_-_Mega-CD_-_Sega_CD"
     )
 
     fun forGame(consoleId: String, gameName: String): String? {
-        val folder = thumbnailFolders[consoleId.lowercase()] ?: return null
+        val repository = thumbnailRepositories[consoleId.lowercase()] ?: return null
         val title = normalizeTitle(gameName).takeIf { it.isNotBlank() } ?: return null
-        val encodedTitle = encodePathSegment(title)
-        val encodedFolder = encodePathSegment(folder)
-        return "https://thumbnails.libretro.com/$encodedFolder/Named_Boxarts/$encodedTitle.png"
+        val filename = encodePathSegment(title)
+        return "https://raw.githubusercontent.com/libretro-thumbnails/$repository/master/Named_Boxarts/$filename.png"
     }
 
+    /**
+     * Remove only the ROM/archive extension. Do not remove "(USA)" or other
+     * region metadata because those labels are part of Libretro's filenames.
+     */
     internal fun normalizeTitle(gameName: String): String {
-        var title = gameName.trim()
-            .replace(Regex("""\.[A-Za-z0-9]{1,4}$"""), "")
+        val title = gameName.trim()
+            .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
             .trim()
 
-        // Strip known trailing region/revision labels, not arbitrary parentheses
-        // that may be part of a game's actual title.
-        val metadataSuffix = Regex(
-            """\s*\((?i:USA|US|Europe|Japan|World|En|Fr|De|Es|It|Nl|Sv|No|Da|Fi|Rev(?:ision)?\s*\d+)(?:[, /+_-]+(?:USA|US|Europe|Japan|World|En|Fr|De|Es|It|Nl|Sv|No|Da|Fi|Rev(?:ision)?\s*\d+))*\)\s*$"""
-        )
-        while (metadataSuffix.containsMatchIn(title)) {
-            title = title.replace(metadataSuffix, "").trim()
-        }
-
-        // Remove common No-Intro dump flags such as [!] and [b1].
-        title = title.replace(Regex("""\s*\[(?:!|b\d*|h\d*|o\d*|p\d*|t\+?[^]]*)\]\s*$""", RegexOption.IGNORE_CASE), "").trim()
-        return title
+        // Libretro replaces filesystem-reserved characters with underscores
+        // in thumbnail filenames (for example, "Q*bert" becomes "Q_bert").
+        return title.replace(Regex("""[&*/:<>?\\|]"""), "_")
     }
 
     private fun encodePathSegment(value: String): String =
