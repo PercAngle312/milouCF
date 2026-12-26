@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import com.santiifm.milou.util.CoverArtUrl
+import com.santiifm.milou.data.service.MinervaArchiveService
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,8 +68,24 @@ fun HomeScreen(
     val gameSynopsis by viewModel.gameSynopsis.collectAsState()
     val synopsisLoading by viewModel.synopsisLoading.collectAsState()
     val synopsisError by viewModel.synopsisError.collectAsState()
-    var isMinervaMode by remember { mutableStateOf(false) }
+    var isMinervaMode by remember { mutableStateOf(true) }
+    var initialConsoleChosen by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(true) }
+
+    LaunchedEffect(consoles) {
+        if (!initialConsoleChosen && consoles.isNotEmpty()) {
+            val initialConsole = consoles.firstOrNull {
+                it.id == "nintendo_gamecube" &&
+                    MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
+            } ?: consoles.firstOrNull {
+                MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
+            }
+            if (initialConsole != null) {
+                initialConsoleChosen = true
+                viewModel.toggleConsoleFilter(initialConsole.id)
+            }
+        }
+    }
 
     LaunchedEffect(isMinervaMode, searchQuery, selectedConsoles, consoles) {
         if (isMinervaMode) viewModel.searchMinerva()
