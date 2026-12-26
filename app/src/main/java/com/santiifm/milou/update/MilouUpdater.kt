@@ -2,7 +2,6 @@ package com.santiifm.milou.update
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
@@ -24,6 +23,7 @@ object MilouUpdater {
     private const val APK_ASSET_NAME = "milou.apk"
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 60_000
+    private const val MAX_APK_BYTES = 300L * 1024L * 1024L
 
     data class UpdateInfo(
         val versionName: String,
@@ -51,7 +51,9 @@ object MilouUpdater {
         val url = asset.getString("browser_download_url")
         require(url.startsWith("https://")) { "Update download must use HTTPS." }
         val digest = asset.optString("digest")
-        require(digest.startsWith("sha256:")) { "The release APK has no SHA-256 digest. Update blocked." }
+        require(Regex("sha256:[a-fA-F0-9]{64}").matches(digest)) {
+            "The release APK has no valid SHA-256 digest. Update blocked."
+        }
 
         val versionName = json.optString("tag_name", "Latest release").removePrefix("v")
         val installedName = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -176,9 +178,27 @@ object MilouUpdater {
             require(connection.responseCode == HttpURLConnection.HTTP_OK) {
                 "Update download failed (HTTP ${connection.responseCode})."
             }
-            connection.inputStream.use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
+            require(connection.url.protocol.equals("https", ignoreCase = true)) {
+                "Update server redirected away from HTTPS. Download blocked."
             }
+            val declaredLength = connection.contentLengthLong
+            require(declaredLength <= MAX_APK_BYTES) { "Update APK is larger than the allowed size." }
+            var total = 0L
+            connection.inputStream.use { input ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_APK_BYTES) { "Update APK is larger than the allowed size." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
         } finally {
             connection.disconnect()
         }
