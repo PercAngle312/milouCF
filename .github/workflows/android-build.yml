@@ -1,4 +1,4 @@
-name: Milou Cover Art Android Build
+name: Milou Android Build
 
 on:
   push:
@@ -29,12 +29,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      - name: Build and test APK
+        env:
+          MILOU_VERSION_CODE: 7
+          MILOU_VERSION_NAME: 1.0.7
         run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: milou-cover-art-debug
+          name: milou-no-ota-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
