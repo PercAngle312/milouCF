@@ -98,7 +98,7 @@ class MinervaArchiveService @Inject constructor() {
                     val row = rows.optJSONObject(index) ?: continue
                     val path = row.optString("full_path").takeIf { it.isNotBlank() } ?: continue
                     val magnet = row.optString("magnet").takeIf { it.startsWith("magnet:?") } ?: continue
-                    val normalizedPath = path.replace('\\\\', '/')
+                    val normalizedPath = path.replace('\\', '/')
                     val filename = normalizedPath.substringAfterLast('/')
                     add(
                         MinervaRom(
