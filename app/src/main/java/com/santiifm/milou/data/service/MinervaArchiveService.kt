@@ -27,7 +27,14 @@ class MinervaArchiveService @Inject constructor() {
         console: String = "",
         offset: Int = 0,
         pageSize: Int = PAGE_SIZE
-    ): List<MinervaRom> = withContext(Dispatchers.IO) {
+    ): List<MinervaRom> = searchPage(query, console, offset, pageSize).results
+
+    suspend fun searchPage(
+        query: String = "",
+        console: String = "",
+        offset: Int = 0,
+        pageSize: Int = PAGE_SIZE
+    ): MinervaSearchPage = withContext(Dispatchers.IO) {
         require(offset >= 0) { "Offset cannot be negative" }
         require(pageSize in 1..100) { "Page size must be between 1 and 100" }
 
@@ -57,11 +64,14 @@ class MinervaArchiveService @Inject constructor() {
             if (status !in 200..299) {
                 throw MinervaApiException("MiNERVA returned HTTP $status: ${body.take(240)}")
             }
-            parseSearchResponse(body)
-                .asSequence()
-                .filter { it.isNtscU && !it.isExcludedRelease }
-                .take(pageSize)
-                .toList()
+            val rawRows = parseSearchResponse(body)
+            MinervaSearchPage(
+                results = rawRows.asSequence()
+                    .filter { it.isNtscU && !it.isExcludedRelease }
+                    .take(pageSize)
+                    .toList(),
+                hasMore = rawRows.size >= PAGE_SIZE
+            )
         } catch (error: Exception) {
             Log.w(TAG, "MiNERVA search failed", error)
             throw error
@@ -141,6 +151,8 @@ class MinervaArchiveService @Inject constructor() {
         }
     }
 }
+
+data class MinervaSearchPage(val results: List<MinervaRom>, val hasMore: Boolean)
 
 data class MinervaRom(
     val id: String,
