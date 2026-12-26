@@ -237,6 +237,7 @@ class HomeViewModel @Inject constructor(
         val requestId = ++minervaRequestId
         val selected = _selectedConsoles.value
         if (selected.size != 1) {
+            _minervaLoading.value = false
             _minervaResults.value = emptyList()
             _minervaHasMore.value = false
             _minervaError.value = "Select exactly one system in Console filters to browse MiNERVA."
@@ -244,11 +245,13 @@ class HomeViewModel @Inject constructor(
         }
         val console = _consoles.value.firstOrNull { it.id == selected.single() }
         if (console == null) {
+            _minervaLoading.value = false
             _minervaError.value = "That system is not available in Milou's console list."
             return
         }
         val minervaConsole = MinervaArchiveService.consoleFilterFor(console.id)
         if (minervaConsole == null) {
+            _minervaLoading.value = false
             _minervaError.value = "MiNERVA does not currently have a mapped catalog for ${console.name}."
             return
         }
