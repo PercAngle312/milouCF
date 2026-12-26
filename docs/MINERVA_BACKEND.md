@@ -10,14 +10,14 @@ Supported query parameters used by the client:
 - `offset`: result offset (100-row API pages)
 - `tokenised`: `false`
 - `group`: empty unless a collection group is explicitly selected
-- `console`: optional exact MiNERVA console filter
+- `console`: exact MiNERVA console filter; Milou maps its bundled console IDs to MiNERVA's long-form names
 - `region`: `USA`
 
 The response rows expose `id`, `full_path`, `magnet`, and `so_id`. The client preserves the exact `full_path` because it is required to select the intended file from the collection torrent.
 
 ## Region and release policy
 
-The initial default library is NTSC-U only. A row must have an explicit `(USA...)` or `(US...)` marker in its filename. World-only, Europe-only, and Japan-only rows are not accepted. Releases marked hack, prototype/proto, beta, demo, translation, pirate, unlicensed, homebrew, or sample are excluded. Revision markers such as Rev 1 remain allowed.
+The initial default library is NTSC-U only. A row must have an explicit `(USA...)` or `(US...)` marker in its filename. World-only, Europe-only, and Japan-only rows are not accepted. Releases marked hack(s), proto/prototype(s), beta(s), demo(s), translation(s), translated, pirate(d), unlicensed, homebrew, sample(s), or unofficial are excluded. Revision markers such as Rev 1 remain allowed.
 
 This is a conservative filename-based policy, not a verified No-Intro DAT audit. A future catalog-quality pass should compare normalized filenames against trusted DAT metadata where available.
 
@@ -31,7 +31,7 @@ The home screen now has a separate MiNERVA NTSC-U source. It uses the existing c
 
 ## Current implementation status
 
-- MiNERVA API client and NTSC-U/release filtering: implemented.
+- MiNERVA API client, per-console filter mapping, pagination, and NTSC-U/release filtering: implemented.
 - Parser and filtering unit tests: added.
 - Exact-path torrent metadata resolver and path-selection tests: implemented.
 - Reuse of existing selective torrent priority engine: wired at the download-entity boundary; end-to-end validation pending.
