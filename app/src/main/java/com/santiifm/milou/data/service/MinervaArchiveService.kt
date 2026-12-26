@@ -1,0 +1,151 @@
+package com.santiifm.milou.data.service
+
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Read-only client for MiNERVA's public ROM search API.
+ *
+ * MiNERVA returns file rows with a collection-level magnet and the archive
+ * path of the matching file. The magnet itself is NOT a direct file URL.
+ * Callers must use [MinervaRom.archivePath] with a torrent client's
+ * selective-file support; never hand the collection magnet to a normal
+ * "download this game" flow.
+ */
+@Singleton
+class MinervaArchiveService @Inject constructor() {
+    suspend fun search(
+        query: String = "",
+        console: String = "",
+        offset: Int = 0,
+        pageSize: Int = PAGE_SIZE
+    ): List<MinervaRom> = withContext(Dispatchers.IO) {
+        require(offset >= 0) { "Offset cannot be negative" }
+        require(pageSize in 1..100) { "Page size must be between 1 and 100" }
+
+        val params = linkedMapOf(
+            "query" to query,
+            "offset" to offset.toString(),
+            "tokenised" to "false",
+            "group" to "",
+            "console" to console,
+            "region" to "USA"
+        )
+        val queryString = params.entries.joinToString("&") { (key, value) ->
+            "${key}=${URLEncoder.encode(value, "UTF-8")}"
+        }
+        val connection = (URL("$API_BASE?$queryString").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", USER_AGENT)
+        }
+
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                throw MinervaApiException("MiNERVA returned HTTP $status: ${body.take(240)}")
+            }
+            parseSearchResponse(body)
+                .asSequence()
+                .filter { it.isNtscU && !it.isExcludedRelease }
+                .take(pageSize)
+                .toList()
+        } catch (error: Exception) {
+            Log.w(TAG, "MiNERVA search failed", error)
+            throw error
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        const val API_BASE = "https://minerva-archive.org/v1/api/rom/search"
+        const val PAGE_SIZE = 100
+        private const val CONNECT_TIMEOUT_MS = 20_000
+        private const val READ_TIMEOUT_MS = 45_000
+        private const val TAG = "MinervaArchive"
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+
+        internal fun parseSearchResponse(body: String): List<MinervaRom> {
+            val rows = when (val json = body.trim().firstOrNull()) {
+                '[' -> JSONArray(body)
+                '{' -> {
+                    val root = JSONObject(body)
+                    when {
+                        root.has("results") -> root.getJSONArray("results")
+                        root.has("data") -> root.getJSONArray("data")
+                        else -> JSONArray()
+                    }
+                }
+                else -> JSONArray()
+            }
+
+            return buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val path = row.optString("full_path").takeIf { it.isNotBlank() } ?: continue
+                    val magnet = row.optString("magnet").takeIf { it.startsWith("magnet:?") } ?: continue
+                    val normalizedPath = path.replace('\\\\', '/')
+                    val filename = normalizedPath.substringAfterLast('/')
+                    add(
+                        MinervaRom(
+                            id = row.optString("id", ""),
+                            archivePath = normalizedPath,
+                            fileName = filename,
+                            title = filename.substringBeforeLast('.', filename)
+                                .replace(Regex("\\s*\\([^)]*\\)"), "")
+                                .trim(),
+                            magnet = magnet,
+                            torrentId = row.optString("so_id", "")
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+data class MinervaRom(
+    val id: String,
+    /** Exact relative path returned by MiNERVA; required for selective torrent downloads. */
+    val archivePath: String,
+    val fileName: String,
+    val title: String,
+    /** Collection magnet shared by many search rows, not a direct per-ROM URL. */
+    val magnet: String,
+    val torrentId: String
+) {
+    val isNtscU: Boolean
+        get() {
+            val name = fileName.uppercase()
+            return Regex("\\((USA|US)(?:[, )])").containsMatchIn(name)
+        }
+
+    val isExcludedRelease: Boolean
+        get() {
+            val name = fileName.lowercase()
+            val blocked = listOf(
+                "hack", "prototype", "proto", "beta", "demo", "translation",
+                "translated", "pirate", "unlicensed", "homebrew", "sample"
+            )
+            return blocked.any { token ->
+                Regex("(?:^|[\\s._(-])${Regex.escape(token)}(?:$|[\\s._)-])", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(name)
+            }
+        }
+}
+
+class MinervaApiException(message: String) : Exception(message)
