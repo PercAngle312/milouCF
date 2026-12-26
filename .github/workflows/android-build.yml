@@ -1,4 +1,4 @@
-name: Android debug APK
+name: Milou Cover Art Android Build
 
 on:
   push:
