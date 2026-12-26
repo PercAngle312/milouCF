@@ -33,18 +33,21 @@ class MinervaArchiveServiceTest {
     @Test
     fun mapsMilouConsoleIdsToMiNERVAConsoleFilterNames() {
         assertEquals(
-            "Nintendo GameCube",
-            MinervaArchiveService.consoleFilterFor("nintendo_gamecube")
+            listOf("Nintendo GameCube"),
+            MinervaArchiveService.consoleFiltersFor("nintendo_gamecube")
         )
         assertEquals(
-            "Sony PlayStation 2",
-            MinervaArchiveService.consoleFilterFor("sony_playstation_2")
+            listOf("Sony PlayStation 2"),
+            MinervaArchiveService.consoleFiltersFor("sony_playstation_2")
         )
         assertEquals(
-            "Sega Mega Drive",
-            MinervaArchiveService.consoleFilterFor("sega_genesis")
+            listOf(
+                "Sega Mega Drive", "Sega Genesis", "Sega Mega Drive - Genesis",
+                "Sega Mega Drive & Genesis"
+            ),
+            MinervaArchiveService.consoleFiltersFor("sega_genesis")
         )
-        assertEquals(null, MinervaArchiveService.consoleFilterFor("rompacks_proper_romsets"))
+        assertEquals(emptyList<String>(), MinervaArchiveService.consoleFiltersFor("rompacks_proper_romsets"))
     }
 
     @Test
