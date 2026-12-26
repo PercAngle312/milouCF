@@ -3,8 +3,9 @@ package com.santiifm.milou.data.service
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonParser
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.net.URL
@@ -123,36 +124,41 @@ class MinervaArchiveService @Inject constructor() {
             "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
         internal fun parseSearchResponse(body: String): List<MinervaRom> {
-            val rows = when (val json = body.trim().firstOrNull()) {
-                '[' -> JSONArray(body)
-                '{' -> {
-                    val root = JSONObject(body)
-                    when {
-                        root.has("results") -> root.getJSONArray("results")
-                        root.has("data") -> root.getJSONArray("data")
-                        else -> JSONArray()
-                    }
+            val parsed = JsonParser.parseString(body.trim())
+            val rows: JsonArray = when {
+                parsed.isJsonArray -> parsed.asJsonArray
+                parsed.isJsonObject -> {
+                    val root = parsed.asJsonObject
+                    sequenceOf("results", "data")
+                        .mapNotNull { root.get(it) }
+                        .firstOrNull { it.isJsonArray }
+                        ?.asJsonArray ?: JsonArray()
                 }
-                else -> JSONArray()
+                else -> JsonArray()
+            }
+
+            fun JsonElement?.stringOrEmpty(): String {
+                return if (this == null || isJsonNull) "" else asString
             }
 
             return buildList {
-                for (index in 0 until rows.length()) {
-                    val row = rows.optJSONObject(index) ?: continue
-                    val path = row.optString("full_path").takeIf { it.isNotBlank() } ?: continue
-                    val magnet = row.optString("magnet").takeIf { it.startsWith("magnet:?") } ?: continue
-                    val normalizedPath = path.replace('\\', '/')
+                for (row in rows) {
+                    if (!row.isJsonObject) continue
+                    val obj = row.asJsonObject
+                    val path = obj.get("full_path").stringOrEmpty().takeIf { it.isNotBlank() } ?: continue
+                    val magnet = obj.get("magnet").stringOrEmpty().takeIf { it.startsWith("magnet:?") } ?: continue
+                    val normalizedPath = path.replace('\\\\', '/')
                     val filename = normalizedPath.substringAfterLast('/')
                     add(
                         MinervaRom(
-                            id = row.optString("id", ""),
+                            id = obj.get("id").stringOrEmpty(),
                             archivePath = normalizedPath,
                             fileName = filename,
                             title = filename.substringBeforeLast('.', filename)
                                 .replace(Regex("\\s*\\([^)]*\\)"), "")
                                 .trim(),
                             magnet = magnet,
-                            torrentId = row.optString("so_id", "")
+                            torrentId = obj.get("so_id").stringOrEmpty()
                         )
                     )
                 }
