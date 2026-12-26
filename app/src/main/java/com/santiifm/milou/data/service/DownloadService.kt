@@ -201,7 +201,7 @@ class DownloadService @Inject constructor(
 
             val subPath = downloadFileManager.getSubPath(file)
 
-            if (ArchiveUtils.isExtractable(fileExtension) && settingsRepository.autoUnzip.first()) {
+            if (ArchiveUtils.isExtractable(fileExtension) && (file.isTorrent || settingsRepository.autoUnzip.first())) {
                 // Extract directly from cache — skips writing the compressed archive to SAF entirely.
                 // Flow: cacheDir/torrent_data/ → extraction_temp/ → SAF destination
                 Log.d(TAG, "Extracting torrent archive directly from cache: ${internalFile.name}")
