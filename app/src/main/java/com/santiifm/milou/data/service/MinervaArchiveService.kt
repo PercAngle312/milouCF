@@ -88,24 +88,33 @@ class MinervaArchiveService @Inject constructor() {
          * Milou's bundled console IDs mapped to MiNERVA's own filter vocabulary.
          * These are not interchangeable with Milou's short display names.
          */
-        fun consoleFilterFor(consoleId: String): String? = when (consoleId.lowercase()) {
-            "nintendo_gameboy_advance" -> "Nintendo Game Boy Advance"
-            "nintendo_gameboy_color" -> "Nintendo Game Boy Color"
-            "nintendo_gameboy" -> "Nintendo Game Boy"
-            "nintendo_super_nintendo_entertainment_system" -> "Nintendo Super Famicom & Super Entertainment System"
-            "nintendo_nintendo_64" -> "Nintendo 64"
-            "nintendo_nintendo_entertainment_system" -> "Nintendo Entertainment System"
-            "nintendo_nintendo_ds" -> "Nintendo DS"
-            "nintendo_nintendo_3ds" -> "Nintendo 3DS"
-            "nintendo_gamecube" -> "Nintendo GameCube"
-            "sony_playstation_portable" -> "Sony PlayStation Portable"
-            "sony_playstation_2" -> "Sony PlayStation 2"
-            "sony_playstation" -> "Sony PlayStation"
-            "sega_master_system" -> "Sega Master System"
-            "sega_genesis" -> "Sega Mega Drive"
-            "sega_dreamcast" -> "Sega Dreamcast"
-            "sega_cd" -> "Sega CD"
-            else -> null
+        fun consoleFiltersFor(consoleId: String): List<String> = when (consoleId.lowercase()) {
+            "nintendo_nintendo_entertainment_system" -> listOf(
+                "Nintendo Entertainment System", "Nintendo Famicom"
+            )
+            "nintendo_super_nintendo_entertainment_system" -> listOf(
+                "Super Nintendo Entertainment System", "Nintendo Super Famicom"
+            )
+            "nintendo_nintendo_64" -> listOf("Nintendo 64")
+            "nintendo_gameboy" -> listOf("Nintendo Game Boy", "Game Boy")
+            "nintendo_gameboy_color" -> listOf("Nintendo Game Boy Color", "Game Boy Color")
+            "nintendo_gameboy_advance" -> listOf("Nintendo Game Boy Advance")
+            "nintendo_nintendo_ds" -> listOf("Nintendo DS")
+            "nintendo_nintendo_3ds" -> listOf("Nintendo 3DS")
+            "nintendo_gamecube" -> listOf("Nintendo GameCube")
+            "sony_playstation" -> listOf("Sony PlayStation")
+            "sony_playstation_2" -> listOf("Sony PlayStation 2")
+            "sony_playstation_portable" -> listOf("Sony PlayStation Portable", "Sony PSP")
+            "sega_master_system" -> listOf(
+                "Sega Master System", "Master System", "Sega Mark III & Master System"
+            )
+            "sega_genesis" -> listOf(
+                "Sega Mega Drive", "Sega Genesis", "Sega Mega Drive - Genesis",
+                "Sega Mega Drive & Genesis"
+            )
+            "sega_dreamcast" -> listOf("Sega Dreamcast")
+            "sega_cd" -> listOf("Sega CD", "Sega Mega CD", "Mega CD & Sega CD")
+            else -> emptyList()
         }
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 45_000
