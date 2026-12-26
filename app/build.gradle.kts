@@ -25,15 +25,6 @@ android {
         }
     }
 
-    signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("MILOU_KEYSTORE_FILE") ?: "milou-release.jks")
-            storePassword = System.getenv("MILOU_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("MILOU_KEY_ALIAS")
-            keyPassword = System.getenv("MILOU_KEY_PASSWORD")
-        }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -42,7 +33,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 
