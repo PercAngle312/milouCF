@@ -30,8 +30,11 @@ class MinervaTorrentFileResolverTest {
         assertNull(MinervaTorrentFileResolver.findExactFileIndex(
             listOf("Collection/Other.iso"), "Collection/Game.iso"
         ))
-        assertNull(MinervaTorrentFileResolver.findExactFileIndex(
+        assertEquals(0, MinervaTorrentFileResolver.findExactFileIndex(
             listOf("Collection/Game.iso", "collection/game.ISO"), "Collection/Game.iso"
+        ))
+        assertNull(MinervaTorrentFileResolver.findExactFileIndex(
+            listOf("collection/game.iso", "COLLECTION/GAME.ISO"), "Collection/Game.iso"
         ))
     }
 }
