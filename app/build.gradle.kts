@@ -87,6 +87,7 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.androidx.documentfile)
     implementation(libs.jsoup)
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation(libs.seven.zip.jbinding)
     implementation(libs.kotlinx.coroutines.core)
 
