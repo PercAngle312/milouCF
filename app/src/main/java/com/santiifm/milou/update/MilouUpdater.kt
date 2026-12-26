@@ -27,7 +27,6 @@ object MilouUpdater {
 
     data class UpdateInfo(
         val versionName: String,
-        val versionCode: Long,
         val downloadUrl: String,
         val sha256: String
     )
@@ -54,20 +53,19 @@ object MilouUpdater {
         val digest = asset.optString("digest")
         require(digest.startsWith("sha256:")) { "The release APK has no SHA-256 digest. Update blocked." }
 
-        val currentVersion = currentVersionCode(context)
-        val releaseTag = json.optString("tag_name", "Latest release")
-        val versionName = releaseTag.removePrefix("v")
-        val publishedVersionCode = json.optLong("target_commitish_version_code", -1L)
-
-        // The APK's own manifest is authoritative; version code is read after the verified download.
-        CheckResult.Available(
-            UpdateInfo(
-                versionName = versionName,
-                versionCode = publishedVersionCode.takeIf { it > currentVersion } ?: (currentVersion + 1),
-                downloadUrl = url,
-                sha256 = digest.removePrefix("sha256:").lowercase()
+        val versionName = json.optString("tag_name", "Latest release").removePrefix("v")
+        val installedName = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        if (compareVersions(versionName, installedName) <= 0) {
+            CheckResult.UpToDate
+        } else {
+            CheckResult.Available(
+                UpdateInfo(
+                    versionName = versionName,
+                    downloadUrl = url,
+                    sha256 = digest.removePrefix("sha256:").lowercase()
+                )
             )
-        )
+        }
     }
 
     suspend fun downloadAndInstall(context: Context, update: UpdateInfo): String =
@@ -128,6 +126,16 @@ object MilouUpdater {
                 }
             }
         }
+
+    private fun compareVersions(left: String, right: String): Int {
+        val a = Regex("\\d+").findAll(left).map { it.value.toIntOrNull() ?: 0 }.toList()
+        val b = Regex("\\d+").findAll(right).map { it.value.toIntOrNull() ?: 0 }.toList()
+        for (index in 0 until maxOf(a.size, b.size)) {
+            val comparison = (a.getOrElse(index) { 0 }).compareTo(b.getOrElse(index) { 0 })
+            if (comparison != 0) return comparison
+        }
+        return 0
+    }
 
     private fun currentVersionCode(context: Context): Long {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
