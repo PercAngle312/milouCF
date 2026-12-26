@@ -25,20 +25,17 @@ This is a conservative filename-based policy, not a verified No-Intro DAT audit.
 
 MiNERVA search results provide a magnet for a **collection torrent**, not a direct HTTP URL or a standalone torrent per game. Many result rows can share the same magnet. Milou must never pass that magnet to a generic download flow as though it represented one ROM.
 
-To download one result, the app must:
-1. Add/fetch the collection torrent metadata.
-2. Match the result's exact `full_path` against the torrent's file list.
-3. Set every other file priority to IGNORE and the matching file to DEFAULT.
-4. Track and move only the selected file into the configured console folder.
-5. Fail safely if the exact path cannot be matched; never fall back to downloading the whole collection.
+The resolver now fetches torrent metadata through Milou's existing `TorrentMetadataFetcher`, matches the exact archive path (accepting case-insensitive matches only when unique), and creates the existing `DownloadableFileEntity` with the selected torrent file index. Milou's existing `TorrentDownloadService` then sets unselected files to IGNORE and only prioritizes actively selected file indexes. A missing or ambiguous path fails closed.
 
-The built-in libtorrent4j engine is the intended implementation target. qBittorrent-only selective magnet behavior is not assumed to work in Milou.
+The remaining app work is to expose MiNERVA results in the home-screen catalog and hand the resolved entity to the existing download service. End-to-end behavior still needs a real-device test.
 
 ## Current implementation status
 
 - MiNERVA API client and NTSC-U/release filtering: implemented.
 - Parser and filtering unit tests: added.
-- Home-screen catalog wiring: pending.
-- Exact-path selective torrent download and end-to-end validation: pending.
+- Exact-path torrent metadata resolver and path-selection tests: implemented.
+- Reuse of existing selective torrent priority engine: wired at the download-entity boundary; end-to-end validation pending.
+- Home-screen MiNERVA catalog wiring: pending.
+- Real-device download and storage validation: pending.
 
 No ROM files are bundled with Milou. The app stores catalog metadata and downloads only after the user explicitly selects an item.
