@@ -110,6 +110,10 @@ class HomeViewModel @Inject constructor(
                 if (_gameSynopsis.value == null) {
                     _synopsisError.value = "No online synopsis was found for this title."
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _synopsisError.value = "The online synopsis service could not be reached."
             } finally {
                 _synopsisLoading.value = false
             }
