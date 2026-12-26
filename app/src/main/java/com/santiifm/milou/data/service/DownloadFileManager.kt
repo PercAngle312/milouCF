@@ -136,7 +136,7 @@ class DownloadFileManager @Inject constructor(
         if (consoleDownloadDirs.containsKey(file.consoleId)) return ""
 
         val separateByConsole = settingsRepository.separateByConsole.first()
-        if (!separateByConsole) return ""
+        if (!separateByConsole && !file.isTorrent) return ""
 
         val console = consoleRepository.getConsoleById(file.consoleId)
         return if (console != null) {
