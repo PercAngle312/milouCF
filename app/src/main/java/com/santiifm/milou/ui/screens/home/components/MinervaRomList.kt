@@ -1,23 +1,22 @@
 package com.santiifm.milou.ui.screens.home.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,92 +39,64 @@ fun MinervaRomList(
     onRomClick: (MinervaRom) -> Unit,
     onLoadMore: () -> Unit
 ) {
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 116.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 88.dp, top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                text = "MiNERVA Archive · NTSC-U · $consoleName",
+                text = "MiNERVA Archive · NTSC-U · $consoleName · ${roms.size} games",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
             )
         }
         if (error != null) {
-            item {
-                Text(
-                    text = error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(12.dp)
-                )
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
             }
         }
         items(roms, key = { it.id.ifBlank { it.archivePath } }) { rom ->
-            val cover = CoverArtUrl.forGame(consoleId, rom.fileName)
             Card(
                 onClick = { onRomClick(rom) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AsyncImage(
-                        model = cover,
+                        model = CoverArtUrl.forGame(consoleId, rom.fileName),
                         contentDescription = "${rom.title} cover art",
-                        modifier = Modifier.size(width = 76.dp, height = 104.dp),
+                        modifier = Modifier.fillMaxWidth().height(154.dp),
                         contentScale = ContentScale.Fit
                     )
-                    Column(
-                        modifier = Modifier.weight(1f).padding(start = 12.dp)
-                    ) {
-                        Text(
-                            text = rom.title,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "NTSC-U · MiNERVA",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                        Text(
-                            text = rom.fileName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 3.dp)
-                        )
-                    }
+                    Text(
+                        text = rom.title,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp)
+                    )
                 }
             }
         }
         if (loading) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.Center
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) { CircularProgressIndicator() }
             }
         } else if (hasMore) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Button(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
-                    Text("Load 100 More")
+                    Text("Load more")
                 }
             }
         } else if (roms.isEmpty() && error == null) {
-            item {
-                Text(
-                    text = "No NTSC-U results found for this system and search.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
-                )
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("No NTSC-U games found for this console.", modifier = Modifier.padding(16.dp))
             }
         }
     }
