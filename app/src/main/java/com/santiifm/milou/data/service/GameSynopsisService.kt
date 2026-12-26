@@ -22,8 +22,8 @@ class GameSynopsisService @Inject constructor() {
             val query = URLEncoder.encode("$title video game $consoleName", "UTF-8")
             val searchUrl = URL("https://en.wikipedia.org/w/rest.php/v1/search/page?q=$query&limit=5")
             val search = request(searchUrl) ?: return@withContext null
-            val pages = search.getAsJsonObject("pages") ?: return@withContext null
-            val candidates = pages.asJsonArray
+            val candidates = search.get("pages")?.takeIf { it.isJsonArray }?.asJsonArray
+                ?: return@withContext null
             val titleKey = title.lowercase().filter { it.isLetterOrDigit() }
             val match = candidates.firstOrNull { item ->
                 val candidate = item.asJsonObject.get("title")?.asString.orEmpty()
