@@ -60,11 +60,14 @@ class MinervaArchiveServiceTest {
     fun excludesHacksPrototypesBetasDemosAndUnofficialReleases() {
         listOf(
             "Game (USA) (Hack).zip",
+            "Game (USA) (Hacks).zip",
             "Game (USA) (Proto).zip",
+            "Game (USA) (Prototypes).zip",
             "Game (USA) (Beta).zip",
-            "Game (USA) (Demo).zip",
+            "Game (USA) (Demos).zip",
             "Game (USA) (Translation).zip",
-            "Game (USA) (Unlicensed).zip"
+            "Game (USA) (Unlicensed).zip",
+            "Game (USA) (Unofficial).zip"
         ).forEach { assertTrue("$it should be excluded", rom(it).isExcludedRelease) }
 
         assertFalse(rom("Game (USA) (Rev 1).zip").isExcludedRelease)
