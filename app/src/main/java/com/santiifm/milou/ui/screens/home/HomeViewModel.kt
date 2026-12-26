@@ -332,12 +332,12 @@ class HomeViewModel @Inject constructor(
                         pageSize = minervaPageSize
                     )
                 }
-                pageResults = pages.flatMap { it.results }.distinctBy { it.archivePath }
+                pageResults = MinervaArchiveService.deduplicateGames(pages.flatMap { it.results })
                 moreAvailable = pages.any { it.hasMore }
             }
             if (requestId == minervaRequestId) {
                 if (reset) _minervaResults.value = pageResults else {
-                    _minervaResults.value = (_minervaResults.value + pageResults).distinctBy { it.archivePath }
+                    _minervaResults.value = MinervaArchiveService.deduplicateGames(_minervaResults.value + pageResults)
                 }
                 if (moreAvailable) minervaOffset += minervaPageSize
                 _minervaHasMore.value = moreAvailable
