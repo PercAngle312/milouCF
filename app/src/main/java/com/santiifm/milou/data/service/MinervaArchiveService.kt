@@ -81,6 +81,28 @@ class MinervaArchiveService @Inject constructor() {
         }
     }
 
+    /**
+     * Loads the complete eligible catalog for a console. MiNERVA paginates each
+     * console alias independently, so walk every page before merging aliases.
+     * The UI can then browse the catalog without requiring a search or Load More.
+     */
+    suspend fun searchEntireCatalog(consoleId: String): List<MinervaRom> =
+        withContext(Dispatchers.IO) {
+            val aliases = consoleFiltersFor(consoleId)
+            require(aliases.isNotEmpty()) { "MiNERVA does not support this console yet." }
+            val merged = linkedMapOf<String, MinervaRom>()
+            for (alias in aliases) {
+                var offset = 0
+                while (true) {
+                    val page = searchPage(console = alias, offset = offset, pageSize = PAGE_SIZE)
+                    page.results.forEach { merged.putIfAbsent(it.archivePath, it) }
+                    if (!page.hasMore) break
+                    offset += PAGE_SIZE
+                }
+            }
+            merged.values.sortedBy { it.title.lowercase() }
+        }
+
     companion object {
         const val API_BASE = "https://minerva-archive.org/v1/api/rom/search"
         const val PAGE_SIZE = 100
