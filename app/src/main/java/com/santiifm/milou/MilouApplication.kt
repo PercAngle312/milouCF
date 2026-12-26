@@ -11,13 +11,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import net.sf.sevenzipjbinding.SevenZip
 import java.io.File
-import javax.inject.Inject
 
 @HiltAndroidApp
 class MilouApplication : Application() {
-    
-    @Inject
-    lateinit var versionCheckerService: com.santiifm.milou.data.service.VersionCheckerService
     
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     
@@ -36,11 +32,6 @@ class MilouApplication : Application() {
             } catch (e: Exception) {
                 Log.e("MilouApplication", "Failed to load 7-Zip native library: ${e.message}")
             }
-        }
-
-        // Check for updates on app startup
-        applicationScope.launch {
-            versionCheckerService.checkForUpdates(this@MilouApplication)
         }
     }
 
