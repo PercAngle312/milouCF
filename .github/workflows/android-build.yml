@@ -6,6 +6,10 @@ on:
       - feature/cover-art-browser
   workflow_dispatch:
 
+concurrency:
+  group: milou-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
