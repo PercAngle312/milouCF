@@ -33,7 +33,7 @@ object CoverArtUrl {
         val folder = thumbnailFolders[consoleId.lowercase()] ?: return null
         val title = gameName
             .trim()
-            .replace(Regex("""\\.[A-Za-z0-9]{1,4}$"""), "")
+            .replace(Regex("""\.[A-Za-z0-9]{1,4}$"""), "")
             .takeIf { it.isNotBlank() } ?: return null
         val encodedTitle = URLEncoder
             .encode(title, StandardCharsets.UTF_8.name())
