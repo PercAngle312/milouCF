@@ -27,8 +27,14 @@ class GameSynopsisService @Inject constructor() {
             val titleKey = title.lowercase().filter { it.isLetterOrDigit() }
             val match = candidates.firstOrNull { item ->
                 val candidate = item.asJsonObject.get("title")?.asString.orEmpty()
-                candidate.lowercase().filter { it.isLetterOrDigit() } == titleKey
-            } ?: candidates.firstOrNull()
+                    .lowercase().filter { it.isLetterOrDigit() }
+                candidate == titleKey
+            } ?: candidates.firstOrNull { item ->
+                val candidate = item.asJsonObject.get("title")?.asString.orEmpty()
+                    .lowercase().filter { it.isLetterOrDigit() }
+                candidate.startsWith(titleKey) || titleKey.startsWith(candidate)
+            }
+            // Never display a synopsis for an unrelated search result.
             val pageTitle = match?.asJsonObject?.get("title")?.asString ?: return@withContext null
             val encodedPage = URLEncoder.encode(pageTitle.replace(' ', '_'), "UTF-8")
             val summary = request(URL("https://en.wikipedia.org/api/rest_v1/page/summary/$encodedPage"))
