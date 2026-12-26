@@ -14,6 +14,8 @@ import com.santiifm.milou.data.service.DownloadService
 import com.santiifm.milou.data.service.MinervaArchiveService
 import com.santiifm.milou.data.service.MinervaRom
 import com.santiifm.milou.data.service.MinervaTorrentFileResolver
+import com.santiifm.milou.data.service.GameSynopsis
+import com.santiifm.milou.data.service.GameSynopsisService
 import com.santiifm.milou.data.state.RescanStateHolder
 import com.santiifm.milou.util.ConsoleFormatter
 import com.santiifm.milou.util.StorageHelper
@@ -35,7 +37,8 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val rescanStateHolder: RescanStateHolder,
     private val minervaArchiveService: MinervaArchiveService,
-    private val minervaTorrentFileResolver: MinervaTorrentFileResolver
+    private val minervaTorrentFileResolver: MinervaTorrentFileResolver,
+    private val gameSynopsisService: GameSynopsisService
 ) : ViewModel() {
 
     private val _selectedConsoles = MutableStateFlow<Set<String>>(emptySet())
@@ -82,6 +85,42 @@ class HomeViewModel @Inject constructor(
 
     private val _minervaHasMore = MutableStateFlow(false)
     val minervaHasMore: StateFlow<Boolean> = _minervaHasMore.asStateFlow()
+
+    private val _selectedMinervaRom = MutableStateFlow<MinervaRom?>(null)
+    val selectedMinervaRom: StateFlow<MinervaRom?> = _selectedMinervaRom.asStateFlow()
+
+    private val _gameSynopsis = MutableStateFlow<GameSynopsis?>(null)
+    val gameSynopsis: StateFlow<GameSynopsis?> = _gameSynopsis.asStateFlow()
+
+    private val _synopsisLoading = MutableStateFlow(false)
+    val synopsisLoading: StateFlow<Boolean> = _synopsisLoading.asStateFlow()
+
+    private val _synopsisError = MutableStateFlow<String?>(null)
+    val synopsisError: StateFlow<String?> = _synopsisError.asStateFlow()
+
+    fun openMinervaDetails(rom: MinervaRom) {
+        _selectedMinervaRom.value = rom
+        _gameSynopsis.value = null
+        _synopsisError.value = null
+        _synopsisLoading.value = true
+        viewModelScope.launch {
+            try {
+                val consoleName = _consoles.value.firstOrNull { it.id in _selectedConsoles.value }?.name.orEmpty()
+                _gameSynopsis.value = gameSynopsisService.lookup(rom.title, consoleName)
+                if (_gameSynopsis.value == null) {
+                    _synopsisError.value = "No online synopsis was found for this title."
+                }
+            } finally {
+                _synopsisLoading.value = false
+            }
+        }
+    }
+
+    fun closeMinervaDetails() {
+        _selectedMinervaRom.value = null
+        _gameSynopsis.value = null
+        _synopsisError.value = null
+    }
 
     private var minervaOffset = 0
     private var minervaRequestId = 0L
