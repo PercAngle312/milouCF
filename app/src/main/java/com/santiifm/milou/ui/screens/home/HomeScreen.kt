@@ -6,19 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Job
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ fun HomeScreen(
     val results by viewModel.results.collectAsState()
     val hasMoreResults by viewModel.hasMoreResults.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+    var isGridView by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarJob = remember { mutableStateOf<Job?>(null) }
@@ -78,15 +78,17 @@ fun HomeScreen(
                     Color.Gray.copy(alpha = 0.1f)
                 )
             )
-            
+
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
                 SearchSection(viewModel = viewModel, modifier = Modifier)
 
                 RomList(
-                    library = results, 
+                    library = results,
                     getConsoleName = getConsoleName,
+                    isGridView = isGridView,
+                    onToggleView = { isGridView = !isGridView },
                     onFileClick = { fileWithTags ->
                         scope.launch { viewModel.startDownload(fileWithTags, context) }
                         snackbarJob.value?.cancel()
