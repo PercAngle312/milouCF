@@ -45,7 +45,7 @@ object CoverArtUrl {
             .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
             .replace(Regex("""\s*\[[^]]*]"""), "")
             .trim()
-            .replace(Regex("""[&*/:<>?\\|]"""), "_")
+            .replace(Regex("""[*//:<>?\\|]"""), "_")
         if (base.isBlank()) return emptyList()
 
         val candidates = linkedSetOf(base)
