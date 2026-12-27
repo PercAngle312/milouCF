@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ fun StoreHomeScreen(
     val consoles by viewModel.consoles.collectAsState()
     val selectedConsoles by viewModel.selectedConsoles.collectAsState()
     val games by viewModel.minervaResults.collectAsState()
+    val library by viewModel.results.collectAsState()
     val loading by viewModel.minervaLoading.collectAsState()
 
     val supportedConsoles = consoles.filter {
@@ -90,6 +93,20 @@ fun StoreHomeScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { navController.navigate(NavRoutes.Catalog.route) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Browse all games")
+                }
+                TextButton(onClick = { navController.navigate(NavRoutes.Library.route) }) {
+                    Text("My library  (${library.size})")
+                }
+            }
         }
 
         if (games.isNotEmpty()) {
@@ -184,6 +201,64 @@ fun StoreHomeScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(top = 3.dp)
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (library.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            "YOUR LIBRARY",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "${library.size} games on this device",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { navController.navigate(NavRoutes.Library.route) }) {
+                        Text("SEE ALL")
+                    }
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(library.take(10), key = { it.file.id }) { localGame ->
+                        Card(
+                            onClick = { navController.navigate(NavRoutes.Library.route) },
+                            modifier = Modifier.width(150.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            Column {
+                                CoverArtImage(
+                                    consoleId = localGame.file.consoleId,
+                                    gameName = localGame.file.name,
+                                    height = 174
+                                )
+                                Text(
+                                    localGame.file.name.substringBeforeLast("."),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
                         }
                     }
                 }
