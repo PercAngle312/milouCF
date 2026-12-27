@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.santiifm.milou.data.service.MinervaRom\nimport com.santiifm.milou.ui.screens.home.components.CoverArtImage
+import com.santiifm.milou.data.service.MinervaRom
 
 @Composable
 fun MinervaRomList(
