@@ -156,6 +156,7 @@ fun HomeScreen(
                         roms = minervaResults,
                         consoleId = selectedConsole?.id.orEmpty(),
                         consoleName = selectedConsole?.name ?: "Select one system",
+                        installedNames = results.map { it.file.name }.toSet(),
                         loading = minervaLoading,
                         error = minervaError,
                         hasMore = minervaHasMore,
