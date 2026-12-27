@@ -51,7 +51,7 @@ class DownloadFileManager @Inject constructor(
             subPath = subPath,
             fileName = decodedFileName,
             mimeType = "application/octet-stream",
-            overwrite = true
+            overwrite = false
         )
     }
 
@@ -136,13 +136,13 @@ class DownloadFileManager @Inject constructor(
         if (consoleDownloadDirs.containsKey(file.consoleId)) return ""
 
         val separateByConsole = settingsRepository.separateByConsole.first()
-        if (!separateByConsole && !file.isTorrent) return ""
+        if (!separateByConsole && !file.isTorrent && !file.downloadUrl.startsWith("catalog:")) return ""
 
         val console = consoleRepository.getConsoleById(file.consoleId)
         return if (console != null) {
             FileParsingUtils.sanitizeFolderName(ConsoleFormatter.getConsoleFolderName(console.id))
         } else {
-            "Unknown"
+            FileParsingUtils.sanitizeFolderName(file.consoleId)
         }
     }
 }

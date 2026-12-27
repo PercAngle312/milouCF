@@ -114,7 +114,7 @@ fun GameDetails(nav: NavController, vm: HomeViewModel) {
     val active = downloads.any { it.fileName == game.fileName && it.status.name in
         setOf("PREPARING", "DOWNLOADING", "UNZIPPING", "COPYING") }
     DetailPanel(game.title, vm.detailSystem, game.fileName,
-        summary?.let { it.description + "\n\nWikipedia  ·  " + it.title } ?: error ?: "Loading synopsis…",
+        game.metadata.orEmpty().let { if (it.isBlank()) "" else "$it\n\n" } + (summary?.let { it.description + "\n\nWikipedia  ·  " + it.title } ?: error ?: "Loading synopsis…"),
         vm::closeMinervaDetails) {
         if (preparing && !active) Text("Preparing another game…", color = Peach, fontSize = 12.sp)
         else StoreButton(if (active) "View download" else "Download", Mint) {

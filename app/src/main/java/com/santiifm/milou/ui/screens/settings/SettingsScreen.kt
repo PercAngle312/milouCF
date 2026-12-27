@@ -86,6 +86,16 @@ fun SettingsScreen(
             }
         }
         Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        val repoPrefs = androidx.compose.runtime.remember { context.getSharedPreferences("direct", 0) }
+        val roots = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(repoPrefs.getString("roots", "").orEmpty()) }
+        androidx.compose.material3.OutlinedTextField(
+            value = roots.value, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Authorized HTTPS repositories, one per line") },
+            onValueChange = {
+                roots.value = it
+                repoPrefs.edit().putString("roots", it).apply()
+            })
+        Text("Each repository serves a JSON record per game ID. Sources are tried in order.", style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.settings_concurrent_downloads, uiState.concurrentDownloads), style = MaterialTheme.typography.titleMedium)
         
         Slider(

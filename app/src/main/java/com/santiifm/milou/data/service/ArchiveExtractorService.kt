@@ -42,7 +42,7 @@ class ArchiveExtractorService @Inject constructor() {
         subPath: String = "",
         onProgress: (Float) -> Unit = {}
     ): List<String> = withContext(Dispatchers.IO) {
-        val extractDir = File(context.cacheDir, "extraction_temp/${System.currentTimeMillis()}")
+        val extractDir = File(context.cacheDir, "extraction_temp/${java.util.UUID.randomUUID()}")
         extractDir.mkdirs()
 
         try {
@@ -81,7 +81,7 @@ class ArchiveExtractorService @Inject constructor() {
         subPath: String = "",
         onProgress: (Float) -> Unit = {}
     ): List<String> = withContext(Dispatchers.IO) {
-        val extractDir = File(context.cacheDir, "extraction_temp/${System.currentTimeMillis()}")
+        val extractDir = File(context.cacheDir, "extraction_temp/${java.util.UUID.randomUUID()}")
         extractDir.mkdirs()
 
         try {
@@ -135,6 +135,9 @@ class ArchiveExtractorService @Inject constructor() {
         try {
             SevenZip.openInArchive(null, inStream).use { archive ->
                 val total = archive.numberOfItems
+                require(total > 0 && ArchiveExtractionUtils.validateEntryCount(total))
+                val seen = mutableSetOf<String>()
+                var remaining = minOf(32L shl 30, extractDir.usableSpace - (64L shl 20))
 
                 archive.extract(null, false, object : IArchiveExtractCallback {
                     var out: OutputStream? = null
@@ -147,30 +150,33 @@ class ArchiveExtractorService @Inject constructor() {
                         if (isFolder) { skip = true; return null }
 
                         val rawPath = (archive.getProperty(index, PropID.PATH) as? String) ?: "file_$index"
-                        val name = rawPath.replace('\\', '/').split("/").last()
-                            .replace(Regex("[<>:\"|?*\u0000]"), "_")
-                            .ifBlank { "file_$index" }
-
+                        val name = safeEntryName(rawPath)
+                        require(seen.add(name.lowercase()))
                         val file = File(extractDir, name)
+                        require(file.canonicalFile.parentFile == extractDir.canonicalFile)
                         dest = file
                         val stream = BufferedOutputStream(FileOutputStream(file), Constants.EXTRACTION_BUFFER_SIZE)
                         out = stream
                         skip = false
 
-                        return ISequentialOutStream { data -> stream.write(data); data.size }
+                        return ISequentialOutStream { data ->
+                            remaining -= data.size
+                            require(remaining >= 0)
+                            stream.write(data)
+                            data.size }
                     }
 
                     override fun prepareOperation(mode: ExtractAskMode) {}
 
                     override fun setOperationResult(result: ExtractOperationResult) {
-                        try { out?.close() } catch (_: Exception) {}
+                        out?.close()
                         out = null
 
                         if (!skip && result == ExtractOperationResult.OK) {
                             dest?.let { results.add(it); done++ }
                             onProgress(if (total > 0) done.toFloat() / total else 1f)
                         } else if (!skip) {
-                            Log.w(TAG, "Entry result: $result for ${dest?.name}")
+                            error("Invalid archive entry: $result")
                         }
                         dest = null
                         skip = false
@@ -181,7 +187,7 @@ class ArchiveExtractorService @Inject constructor() {
                 })
             }
         } catch (e: SevenZipException) {
-            Log.e(TAG, "7-zip extraction error: ${e.message}")
+            throw e
         }
 
         return results
@@ -193,31 +199,32 @@ class ArchiveExtractorService @Inject constructor() {
         destinationUri: Uri,
         subPath: String
     ): List<String> {
-        val destUri = ArchiveExtractionUtils.prepareExtractionDestination(context, destinationUri, subPath)
-        val copied = mutableListOf<String>()
-        val buffer = ByteArray(Constants.EXTRACTION_BUFFER_SIZE)
-
-        for (file in files) {
-            val outUri = StorageHelper.createFile(
-                context = context,
-                uriString = destUri.toString(),
-                subPath = "",
-                fileName = file.name,
-                overwrite = true
-            )?.uri ?: continue
-
-            context.contentResolver.openOutputStream(outUri)?.use { raw ->
-                BufferedOutputStream(raw, Constants.EXTRACTION_BUFFER_SIZE).use { buffOut ->
-                    file.inputStream().use { input ->
-                        var n: Int
-                        while (input.read(buffer).also { n = it } != -1) buffOut.write(buffer, 0, n)
-                    }
+        val created = mutableListOf<androidx.documentfile.provider.DocumentFile>()
+        try {
+            for (file in files) {
+                val doc = StorageHelper.createFile(context = context, uriString = destinationUri.toString(),
+                    subPath = subPath, fileName = file.name, overwrite = false)
+                    ?: error("Destination exists or cannot be created.")
+                created.add(doc)
+                val written = requireNotNull(context.contentResolver.openOutputStream(doc.uri)).use { out ->
+                    file.inputStream().use { it.copyTo(out, Constants.EXTRACTION_BUFFER_SIZE) }
                 }
+                check(written == file.length())
             }
-            copied.add(file.name)
-            Log.d(TAG, "Copied to SAF: ${file.name}")
+            return files.map { it.name }
+        } catch (e: Throwable) {
+            created.forEach { runCatching { it.delete() } }
+            throw e
         }
-
-        return copied
     }
+}
+
+internal fun safeEntryName(path: String): String {
+    val parts = path.replace(92.toChar(), '/').split('/')
+    require(parts.none { it.isBlank() || it.trim() in setOf(".", "..") ||
+        ':' in it || it.any { c -> c.code < 32 } })
+    val name = parts.last()
+    require(name.substringAfterLast('.').lowercase() !in
+        setOf("apk","dex","sh","exe","bat","cmd","so","sav","srm","state"))
+    return name
 }

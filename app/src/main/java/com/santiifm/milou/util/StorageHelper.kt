@@ -104,9 +104,9 @@ object StorageHelper {
         } else {
             try {
                 val existing = directory.findFile(fileName)
-                if (existing != null) return existing
+                if (existing != null) return null
             } catch (e: Exception) {
-                Log.w(TAG, "Error checking for existing file $fileName: ${e.message}")
+                return null
             }
         }
         return try {

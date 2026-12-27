@@ -399,14 +399,16 @@ class HomeViewModel @Inject constructor(
                 fileSize = 0L,
                 downloadedBytes = 0L,
                 status = DownloadStatus.PREPARING,
-                statusMessage = "Checking storage and locating this game in the collection torrent…"
+                statusMessage = "Checking ROMs folder…"
             )
         )
 
         try {
             withContext(Dispatchers.IO) {
                 checkFolder(consoleId)
-                val file = minervaTorrentFileResolver.resolve(rom, consoleId)
+                val file = com.santiifm.milou.data.local.entity.DownloadableFileEntity(
+                    name = rom.title, fileName = rom.fileName, consoleId = consoleId,
+                    downloadUrl = "catalog:${rom.id}", fileExtension = "zip")
                 if (file.fileName != rom.fileName) downloadProgressTracker.removeDownload(rom.fileName)
                 downloadService.startDownload(file)
             }

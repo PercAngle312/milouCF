@@ -23,16 +23,18 @@ def get(url, api=False):
 def key(name):
     return re.split(r' \((?:USA|World|Europe, USA|Japan, USA|US\))',name)[0].strip().casefold()
 def art(repo):
-    data=json.loads(get('https://api.github.com/repos/libretro-thumbnails/'+repo+'/git/trees/master?recursive=1',True))
+    api='https://api.github.com/repos/libretro-thumbnails/'+repo
+    commit=json.loads(get(api+'/commits/master',True))['sha']
+    data=json.loads(get(api+'/git/trees/'+commit+'?recursive=1',True))
     assert not data['truncated']
     paths={}
     for item in data['tree']:
         path=item['path']
         if path.startswith('Named_Boxarts/') and path.endswith('.png') and region.search(path):
             paths[path[14:-4]]=item['sha']
-    return paths,data['sha']
+    return paths,commit
 region = re.compile(r'\((?:USA|US|World|[^()]*, USA)(?:[, )])')
-bad = re.compile(r'\((?:Beta|Proto|Demo|Sample|Hack|Unl|Debug|Pirate|Homebrew|Preview|Alpha|Virtual Console|Bonus Disc|Kiosk|Aftermarket|Test Program|Promo|Trial|Not for Resale|Disc [2-9])\b',re.I)
+bad = re.compile(r'\((?:Beta|Prototype|Proto|Demo|Sample|Hack|Unl|Debug|Pirate|Homebrew|Preview|Alpha|Virtual Console|Bonus Disc|Kiosk|Aftermarket|Test Program|Promo|Trial|Not for Resale|Disc [2-9])\b',re.I)
 (out/'NOTICE.txt').write_text('Adapted from https://github.com/libretro/libretro-database/tree/'+rev+' by Libretro contributors. USA retail selection, normalized and indexed. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\n')
 for sys,repo in systems:
     raw=(Path('database/rdb')/(repo.replace('_',' ')+'.rdb')).read_bytes()
@@ -44,7 +46,7 @@ for sys,repo in systems:
             v=r.get(k.encode(),b'')
             return v.decode(errors='replace').strip('\0 ') if isinstance(v,bytes) else str(v)
         name=field('name')
-        if not region.search(name) or bad.search(name) or re.search(r"Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
+        if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\\[|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
         title=region.split(name)[0].strip()
         ident=hashlib.sha256((sys+'|'+key(name)).encode()).hexdigest()[:32]
         score=('(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)

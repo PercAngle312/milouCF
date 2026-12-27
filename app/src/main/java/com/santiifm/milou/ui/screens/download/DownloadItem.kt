@@ -168,7 +168,9 @@ fun DownloadItem(
             ) {
                 Text(
                     text = if (item.progress <= 0f && item.downloadSpeed <= 0f) "Connecting…"
-                        else stringResource(R.string.download_speed, item.downloadSpeed),
+                        else stringResource(R.string.download_speed, item.downloadSpeed) +
+                            if (item.downloadSpeed > 0 && item.fileSize > item.downloadedBytes)
+                                " · ETA ${((item.fileSize-item.downloadedBytes)/1048576f/item.downloadSpeed).toLong()}s" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -180,6 +182,10 @@ fun DownloadItem(
                 )
             }
         } else if (item.status == DownloadStatus.FAILED) {
+            if (item.statusMessage != null) {
+                val scope = rememberCoroutineScope()
+                androidx.compose.material3.TextButton(onClick = { scope.launch { viewModel.retryDownload(item.fileName) } }) { Text("Retry") }
+            }
             Text(
                 text = item.statusMessage ?: "Download failed. You can try again.",
                 style = MaterialTheme.typography.bodySmall,
@@ -187,7 +193,7 @@ fun DownloadItem(
                 modifier = Modifier.padding(top = 4.dp)
             )
         } else if (item.status == DownloadStatus.STOPPED) {
-            Text("Stopped", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Paused · Resume or remove to cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (item.status == DownloadStatus.COMPLETED) {
             Spacer(modifier = Modifier.width(8.dp))
             

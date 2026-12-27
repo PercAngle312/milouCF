@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -86,7 +87,8 @@ class DownloadService @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Download failed for ${file.fileName}: ${e.message}")
-                updateStatus(file.fileName, DownloadStatus.FAILED)
+                downloadProgressTracker.updateDownloadFailure(file.fileName,
+                    if (file.downloadUrl.startsWith("catalog:")) e.message ?: "Transfer failed." else "Transfer failed.")
                 checkServiceLifecycle()
             } finally {
                 downloadJobs.remove(file.fileName)
@@ -96,7 +98,7 @@ class DownloadService @Inject constructor(
     }
 
     fun cancelDownload(fileName: String) {
-        downloadJobs.remove(fileName)?.cancel()
+        downloadJobs[fileName]?.cancel()
         val entity = downloadEntities[fileName] ?: return
         serviceScope.launch {
             if (entity.isTorrent) torrentDownloadService.cancelDownload(entity)
@@ -105,7 +107,7 @@ class DownloadService @Inject constructor(
     }
 
     fun retryDownload(fileName: String) {
-        if (!downloadProgressTracker.canRetryDownload(fileName)) return
+        if (downloadJobs.containsKey(fileName) || !downloadProgressTracker.canRetryDownload(fileName)) return
         val entity = downloadEntities[fileName] ?: return
         // Reset the existing list entry in place — calling startDownload would add a duplicate.
         downloadProgressTracker.resetDownloadForRetry(fileName)
@@ -123,7 +125,8 @@ class DownloadService @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Retry failed for ${entity.fileName}: ${e.message}")
-                updateStatus(entity.fileName, DownloadStatus.FAILED)
+                downloadProgressTracker.updateDownloadFailure(entity.fileName,
+                    if (entity.downloadUrl.startsWith("catalog:")) e.message ?: "Transfer failed." else "Transfer failed.")
                 checkServiceLifecycle()
             } finally {
                 downloadJobs.remove(entity.fileName)
@@ -133,12 +136,20 @@ class DownloadService @Inject constructor(
     }
 
     fun deleteDownload(fileName: String, deleteFile: Boolean = false) {
-        downloadJobs.remove(fileName)?.cancel()
+        val oldJob = downloadJobs.remove(fileName)
+        oldJob?.cancel()
+        val completed = getDownloads().any { it.fileName == fileName && it.status == DownloadStatus.COMPLETED }
         val entity = downloadEntities.remove(fileName)
         val extracted = extractedFilesMap.remove(fileName) ?: emptyList()
         serviceScope.launch {
             if (entity?.isTorrent == true) torrentDownloadService.cancelDownload(entity)
-            if (deleteFile && entity != null) downloadFileManager.deleteFileByName(entity, true, extracted)
+            oldJob?.join()
+            if (entity != null && entity.downloadUrl.startsWith("catalog:")) {
+                val part = DirectProvider.partial(context,entity.downloadUrl.removePrefix("catalog:"))
+                part.delete()
+                File(part.path+".hash").delete()
+            }
+            if (completed && deleteFile && entity != null) downloadFileManager.deleteFileByName(entity, true, extracted)
         }
         downloadProgressTracker.removeDownload(fileName)
     }
@@ -270,6 +281,36 @@ class DownloadService @Inject constructor(
     }
 
     private suspend fun performHttpDownload(file: DownloadableFileEntity) {
+        if (file.downloadUrl.startsWith("catalog:")) {
+            val uri = downloadFileManager.getDownloadDirectoryUri(file)
+            check(uri != android.net.Uri.EMPTY) { "Choose a writable ROMs folder in Settings." }
+            val (part, actual) = DirectProvider.fetch(context,file,downloadProgressTracker,downloadFileManager)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val folder = downloadFileManager.getSubPath(file)
+            if (actual.fileExtension in setOf("zip","7z") && settingsRepository.autoUnzip.first()) {
+                updateStatus(file.fileName, DownloadStatus.UNZIPPING)
+                val saved = archiveExtractorService.extractArchiveFile(context,part,uri,folder)
+                check(saved.isNotEmpty()) { "Extraction failed. Check free space, archive paths and existing files." }
+                extractedFilesMap[file.fileName] = saved
+            } else {
+                updateStatus(file.fileName, DownloadStatus.COPYING)
+                val destName = file.fileName.removeSuffix(".zip").replace(Regex("[^a-zA-Z0-9 ()_.,'-]"), "_") + "." + actual.fileExtension
+                val dest = downloadFileManager.createDocumentFile(actual.copy(fileName=destName),uri.toString(),folder)
+                    ?: error("File already exists or folder is not writable.")
+                try {
+                    val bytes = requireNotNull(downloadFileManager.getOutputStream(dest)).use { out ->
+                        part.inputStream().use { it.copyTo(out) }
+                    }
+                    check(bytes == actual.fileSize)
+                    extractedFilesMap[file.fileName] = listOf(destName)
+                } catch (e: Exception) { dest.delete(); throw e }
+            }
+            part.delete()
+            File(part.path+".hash").delete()
+            updateStatus(file.fileName, DownloadStatus.COMPLETED)
+            checkServiceLifecycle()
+            return
+        }
         repeat(3) { attempt ->
             try {
                 if (attempt > 0) delay(2000L * attempt)
@@ -403,10 +444,10 @@ class DownloadService @Inject constructor(
                 downloadFileManager.deleteFile(documentFile)
                 extractedFilesMap[file.fileName] = extracted
             } else {
-                Log.w(TAG, "Extraction produced no files for ${file.fileName}")
+                error("Extraction produced no files.")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Extraction failed for ${file.fileName}: ${e.message}")
+            throw e
         }
         updateStatus(file.fileName, DownloadStatus.COMPLETED)
         checkServiceLifecycle()
