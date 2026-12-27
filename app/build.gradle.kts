@@ -12,7 +12,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.santiifm.milou"
+        applicationId = if (System.getenv("MILOU_PREVIEW") == "true") {
+            "com.santiifm.miloucf.preview"
+        } else "com.santiifm.milou"
         minSdk = 29
         targetSdk = 36
         versionCode = System.getenv("MILOU_VERSION_CODE")?.toIntOrNull() ?: 9

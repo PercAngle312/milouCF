@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: milou-android-build-${{ github.ref }}
+  group: milou-release-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -31,44 +31,75 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Test and assemble release
-        env:
-          MILOU_VERSION_CODE: 9
-          MILOU_VERSION_NAME: 1.0.9
-        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
-
-      - name: Verify and sign the APK
+      - name: Check configured signing identity
+        id: identity
         if: github.ref == 'refs/heads/feature/cover-art-browser'
         env:
           KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.MILOU_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.MILOU_KEY_PASSWORD }}
-        shell: bash
         run: |
           set -euo pipefail
           umask 077
-          test -n "$KEYSTORE" && test -n "$KEY_ALIAS" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD" || {
-            echo "::error::Missing release signing settings"
-            exit 1
-          }
           key="$(mktemp "$RUNNER_TEMP/milou-XXXXXX.p12")"
           trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$key"
-          unset KEYSTORE
+          if python3 .github/scripts/restore-keystore.py "$key"; then
+            echo "preview=false" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.9" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Release identity unavailable. Creating a separate, single-build preview."
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.9-preview" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test and assemble release
+        env:
+          MILOU_VERSION_CODE: 9
+          MILOU_VERSION_NAME: 1.0.9
+          MILOU_PREVIEW: ${{ steps.identity.outputs.preview }}
+        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+
+      - name: Sign and verify release variant
+        if: github.ref == 'refs/heads/feature/cover-art-browser'
+        env:
+          KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MILOU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MILOU_KEY_PASSWORD }}
+          PREVIEW: ${{ steps.identity.outputs.preview }}
+          NAME: ${{ steps.identity.outputs.name }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/milou-XXXXXX.p12")"
+          trap 'rm -f "$key"' EXIT
+          if [[ "$PREVIEW" == true ]]; then
+            unset KEYSTORE
+            rm "$key"
+            export STORE_PASSWORD="$(openssl rand -hex 32)"
+            export KEY_PASSWORD="$STORE_PASSWORD"
+            KEY_ALIAS=preview
+            keytool -genkeypair -alias preview -keyalg RSA -keysize 3072 -validity 3650 \
+              -storetype PKCS12 -keystore "$key" -storepass:env STORE_PASSWORD \
+              -keypass:env KEY_PASSWORD -dname "CN=MilouCF preview"
+          else
+            python3 .github/scripts/restore-keystore.py "$key"
+            unset KEYSTORE
+          fi
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --out MilouCF-1.0.9.apk app/build/outputs/apk/release/app-release-unsigned.apk
-          "$signer" verify --verbose MilouCF-1.0.9.apk
-          sha256sum MilouCF-1.0.9.apk
+            --out "$NAME.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --verbose "$NAME.apk"
+          sha256sum "$NAME.apk"
 
       - name: Upload verified APK
         if: github.ref == 'refs/heads/feature/cover-art-browser'
         uses: actions/upload-artifact@v4
         with:
-          name: MilouCF-1.0.9-signed
-          path: MilouCF-1.0.9.apk
+          name: ${{ steps.identity.outputs.name }}
+          path: ${{ steps.identity.outputs.name }}.apk
           if-no-files-found: error
 
   storefront-check:
@@ -92,27 +123,32 @@ jobs:
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           image='system-images;android-35;google_apis;x86_64'
-          sdkmanager 'emulator' "$image"
+          timeout 240 sdkmanager 'emulator' "$image"
           echo no | avdmanager create avd -n handheld -k "$image" -f
           if [ ! -w /dev/kvm ]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
-          emulator -avd handheld -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          df -h "$HOME"
+          emulator -accel-check
+          emulator -avd handheld -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > emulator.log 2>&1 &
           trap 'adb emu kill || true' EXIT
-          adb wait-for-device
+          timeout 90 adb wait-for-device || { tail -80 emulator.log; exit 1; }
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
           adb shell wm size 1280x960
           adb shell wm density 320
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 0
           adb shell input keyevent 82
           adb install -t app/build/outputs/apk/debug/app-debug.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          adb shell am instrument -w -e class com.santiifm.milou.StoreNavigationTest com.santiifm.milou.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          timeout 150 adb shell am instrument -w -e class com.santiifm.milou.StoreNavigationTest com.santiifm.milou.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           mkdir -p review
           for name in discover games game-page; do
             adb exec-out run-as com.santiifm.milou cat "files/$name.png" > "review/$name.png" || true
           done
           adb exec-out screencap -p > review/final.png
-          grep -q 'OK (1 test)' result.txt
+          grep -q 'OK (1 test)' result.txt || { adb logcat -d -s AndroidRuntime:E | tail -60; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -120,3 +156,4 @@ jobs:
           path: |
             review/*.png
             result.txt
+            emulator.log

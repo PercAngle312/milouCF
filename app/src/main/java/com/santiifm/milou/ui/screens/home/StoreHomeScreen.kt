@@ -149,7 +149,7 @@ private fun Spotlight(vm: HomeViewModel, game: MinervaRom?, id: String, height: 
                     fontWeight = FontWeight.Black, letterSpacing = (-.5).sp,
                     fontSize = if (small) 19.sp else 24.sp, lineHeight = if (small) 20.sp else 25.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (app != null && game != null) key(app) {
+                if (app != null) key(app) {
                     AsyncImage("https://cdn.cloudflare.steamstatic.com/steam/apps/$app/logo.png", game.title,
                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                         alignment = Alignment.CenterStart, onSuccess = { hasLogo = true }, onError = { hasLogo = false })

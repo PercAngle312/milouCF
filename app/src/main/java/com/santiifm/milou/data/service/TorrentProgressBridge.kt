@@ -109,7 +109,7 @@ class TorrentProgressBridge @Inject constructor(
                 currentStatus == DownloadStatus.STOPPED
 
             when {
-                isFinished && currentStatus == DownloadStatus.DOWNLOADING -> {
+                isFinished && !isChecking && currentStatus == DownloadStatus.DOWNLOADING -> {
                     progressTracker.updateDownloadStatus(fileName, DownloadStatus.COPYING)
                 }
                 isChecking && !isProcessingOrFinal && currentStatus != DownloadStatus.DOWNLOADING -> {
@@ -159,9 +159,13 @@ class TorrentProgressBridge @Inject constructor(
         val handle = alert.handle() ?: return
         val snapshot: Map<String, TrackedFile>
         synchronized(this) { snapshot = tracked.toMap() }
+        // A collection-level alert can race with an updated file selection.
+        // Only let verified, complete entries reach the storage step.
+        val bytes = try { handle.fileProgress() } catch (_: Exception) { return }
         snapshot.entries
             .filter { (_, info) -> info.handle.infoHash() == handle.infoHash() }
-            .forEach { (fn, _) ->
+            .forEach { (fn, info) ->
+                if (info.expectedSize <= 0 || bytes.getOrNull(info.fileIndex) != info.expectedSize) return@forEach
                 val currentItem = progressTracker.downloads.value.find { it.fileName == fn }
                 if (currentItem?.status == DownloadStatus.DOWNLOADING) {
                     progressTracker.updateDownloadStatus(fn, DownloadStatus.COPYING)
