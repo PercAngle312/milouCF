@@ -1,6 +1,7 @@
 package com.santiifm.milou
 
 import android.os.Bundle
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -143,6 +148,30 @@ private fun StoreTopNavigation(navController: NavController, currentRoute: Strin
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    val currentIndex = NavRoutes.storeTabs.indexOfFirst { it.route == currentRoute }
+                        .coerceAtLeast(0)
+                    val nextIndex = when (event.nativeKeyEvent.keyCode) {
+                        AndroidKeyEvent.KEYCODE_BUTTON_L1 ->
+                            (currentIndex - 1 + NavRoutes.storeTabs.size) % NavRoutes.storeTabs.size
+                        AndroidKeyEvent.KEYCODE_BUTTON_R1 ->
+                            (currentIndex + 1) % NavRoutes.storeTabs.size
+                        else -> -1
+                    }
+                    if (nextIndex >= 0) {
+                        val nextRoute = NavRoutes.storeTabs[nextIndex]
+                        navController.navigate(nextRoute.route) {
+                            popUpTo(NavRoutes.Home.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                        true
+                    } else false
+                }
+            }
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
