@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.santiifm.milou.R
+import com.santiifm.milou.ui.navigation.NavRoutes
 import com.santiifm.milou.ui.screens.home.components.RomList
 import com.santiifm.milou.ui.screens.home.components.CoverArtImage
 import com.santiifm.milou.ui.screens.home.components.MinervaRomList
@@ -60,7 +62,8 @@ fun HomeScreen(
     val consoles by viewModel.consoles.collectAsState()
     val minervaResults by viewModel.minervaResults.collectAsState()
     val minervaLoading by viewModel.minervaLoading.collectAsState()
-    val minervaError by viewModel.minervaError.collectAsState()\n    val minervaDownloadPreparing by viewModel.minervaDownloadPreparing.collectAsState()
+    val minervaError by viewModel.minervaError.collectAsState()
+    val minervaDownloadPreparing by viewModel.minervaDownloadPreparing.collectAsState()
     val minervaHasMore by viewModel.minervaHasMore.collectAsState()
     val selectedMinervaRom by viewModel.selectedMinervaRom.collectAsState()
     val gameSynopsis by viewModel.gameSynopsis.collectAsState()
@@ -219,6 +222,17 @@ fun HomeScreen(
                             } else if (synopsisError != null) {
                                 Text(synopsisError!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            if (minervaDownloadPreparing) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                                Text(
+                                    "Fetching the collection torrent metadata. This can take a little while…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (minervaError != null) {
+                                Text(minervaError!!, color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 8.dp))
+                            }
                         }
                     },
                     confirmButton = {
@@ -226,16 +240,16 @@ fun HomeScreen(
                             enabled = !minervaDownloadPreparing,
                             onClick = {
                                 scope.launch {
-                                    val progressMessage = launch {
-                                        snackbarHostState.showSnackbar(message = "Looking up ${rom.title} in the archive…")
-                                    }
                                     val started = viewModel.startMinervaDownload(rom, context)
-                                    progressMessage.cancel()
                                     if (started) {
                                         viewModel.closeMinervaDetails()
-                                        snackbarHostState.showSnackbar(message = "${rom.title} added to Downloads. Check its progress there.")
+                                        navController.navigate(NavRoutes.Downloads.route) {
+                                            launchSingleTop = true
+                                        }
                                     } else {
-                                        snackbarHostState.showSnackbar(message = viewModel.minervaError.value ?: "Download could not be started.")
+                                        snackbarHostState.showSnackbar(
+                                            message = viewModel.minervaError.value ?: "Download could not be started."
+                                        )
                                     }
                                 }
                             }
