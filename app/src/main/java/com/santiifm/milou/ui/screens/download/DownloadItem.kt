@@ -156,13 +156,14 @@ fun DownloadItem(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = stringResource(R.string.download_speed, item.downloadSpeed),
+                    text = if (item.progress <= 0f && item.downloadSpeed <= 0f) "Connecting to torrent peers…"
+                        else stringResource(R.string.download_speed, item.downloadSpeed),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Text(
-                    text = "${formatFileSize(item.downloadedBytes)} / ${formatFileSize(item.fileSize)}",
+                    text = "${(item.progress * 100).toInt()}% · ${formatFileSize(item.downloadedBytes)} / ${formatFileSize(item.fileSize)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
