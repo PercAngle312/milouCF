@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -200,7 +201,7 @@ fun StoreHomeScreen(
                     items(games.take(10), key = { it.id.ifBlank { it.archivePath } }) { game ->
                         Card(
                             onClick = { navController.navigate(NavRoutes.Catalog.route) },
-                            modifier = Modifier.fillMaxWidth(0.42f),
+                            modifier = Modifier.width(170.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                         ) {
