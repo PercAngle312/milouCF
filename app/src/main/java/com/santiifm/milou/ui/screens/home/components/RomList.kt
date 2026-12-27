@@ -66,59 +66,100 @@ private fun cleanGameName(name: String): String {
 fun RomList(
     library: List<DownloadableFileWithTags>,
     getConsoleName: (String) -> String = { it },
-    isGridView: Boolean = true,
-    onToggleView: () -> Unit = {},
+    viewMode: String = "Covers",
+    onViewModeChange: (String) -> Unit = {},
     onFileClick: (DownloadableFileWithTags) -> Unit = {},
     hasMoreResults: Boolean = false,
     isLoadingMore: Boolean = false,
     onLoadMore: () -> Unit = {}
 ) {
-    if (isGridView) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 132.dp),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 88.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ViewModeHeader(isGridView = true, onToggleView = onToggleView)
-            }
-            items(items = library, key = { it.file.id }) { item ->
-                RomCard(
-                    item = item,
-                    consoleName = getConsoleName(item.file.consoleId),
-                    isGridView = true,
-                    onClick = { onFileClick(item) }
-                )
-            }
-            if (hasMoreResults) {
+    when (viewMode) {
+        "Covers" -> {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 132.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 88.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    LoadMoreFooter(isLoadingMore = isLoadingMore, onLoadMore = onLoadMore)
+                    ViewModeHeader(viewMode, onViewModeChange)
+                }
+                items(items = library, key = { it.file.id }) { item ->
+                    RomCard(item, getConsoleName(item.file.consoleId), true, { onFileClick(item) })
+                }
+                if (hasMoreResults) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LoadMoreFooter(isLoadingMore, onLoadMore)
+                    }
                 }
             }
         }
-    } else {
-        LazyColumn(
-            contentPadding = PaddingValues(bottom = 88.dp),
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            item {
-                ViewModeHeader(isGridView = false, onToggleView = onToggleView)
+        "Wide" -> {
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = 88.dp),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                item { ViewModeHeader(viewMode, onViewModeChange) }
+                items(items = library, key = { it.file.id }) { item ->
+                    RomWideCard(
+                        item = item,
+                        consoleName = getConsoleName(item.file.consoleId),
+                        onClick = { onFileClick(item) },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+                if (hasMoreResults) {
+                    item { LoadMoreFooter(isLoadingMore, onLoadMore) }
+                }
             }
-            items(items = library, key = { it.file.id }) { item ->
-                RomCard(
-                    item = item,
-                    consoleName = getConsoleName(item.file.consoleId),
-                    isGridView = false,
-                    onClick = { onFileClick(item) },
-                    modifier = Modifier.padding(horizontal = 12.dp)
+        }
+        "Cover Flow" -> {
+            Column(modifier = Modifier.fillMaxSize()) {
+                ViewModeHeader(viewMode, onViewModeChange)
+                Text(
+                    "${library.size} GAMES",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
                 )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(items = library, key = { it.file.id }) { item ->
+                        RomCard(
+                            item = item,
+                            consoleName = getConsoleName(item.file.consoleId),
+                            isGridView = true,
+                            onClick = { onFileClick(item) },
+                            modifier = Modifier.size(width = 190.dp, height = 310.dp)
+                        )
+                    }
+                }
+                if (hasMoreResults) LoadMoreFooter(isLoadingMore, onLoadMore)
             }
-            if (hasMoreResults) {
-                item {
-                    LoadMoreFooter(isLoadingMore = isLoadingMore, onLoadMore = onLoadMore)
+        }
+        else -> {
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = 88.dp),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                item { ViewModeHeader("List", onViewModeChange) }
+                items(items = library, key = { it.file.id }) { item ->
+                    RomCard(
+                        item = item,
+                        consoleName = getConsoleName(item.file.consoleId),
+                        isGridView = false,
+                        onClick = { onFileClick(item) },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+                if (hasMoreResults) {
+                    item { LoadMoreFooter(isLoadingMore, onLoadMore) }
                 }
             }
         }
@@ -126,16 +167,70 @@ fun RomList(
 }
 
 @Composable
-private fun ViewModeHeader(isGridView: Boolean, onToggleView: () -> Unit) {
+private fun ViewModeHeader(viewMode: String, onViewModeChange: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.End
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        TextButton(onClick = onToggleView) {
-            Text(if (isGridView) "List view" else "Cover view")
+        listOf("Covers", "Wide", "List", "Cover Flow").forEach { mode ->
+            androidx.compose.material3.FilterChip(
+                selected = viewMode == mode,
+                onClick = { onViewModeChange(mode) },
+                label = { Text(mode, style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun RomWideCard(
+    item: DownloadableFileWithTags,
+    consoleName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val game = item.file
+    val title = cleanGameName(game.name)
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CoverArt(
+                title = title,
+                imageUrl = CoverArtUrl.forGame(game.consoleId, game.name),
+                modifier = Modifier.size(width = 112.dp, height = 78.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 14.dp)
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    consoleName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                if (game.fileSize > 0) {
+                    Text(
+                        formatFileSize(game.fileSize),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
