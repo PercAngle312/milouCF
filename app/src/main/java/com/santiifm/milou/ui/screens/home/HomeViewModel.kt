@@ -367,7 +367,9 @@ class HomeViewModel @Inject constructor(
         return try {
             val selected = _selectedConsoles.value
             check(selected.size == 1) { "Select exactly one system before downloading." }
-            val downloadDirectory = settingsRepository.downloadDirectory.first()
+            val consoleId = selected.single()
+            val downloadDirectory = settingsRepository.consoleDownloadDirectories.first()[consoleId]
+                ?: settingsRepository.downloadDirectory.first()
             check(downloadDirectory.isNotEmpty() && StorageHelper.isValidUri(context, downloadDirectory)) {
                 "Set and grant access to a download folder in settings first."
             }
