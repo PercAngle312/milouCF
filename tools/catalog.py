@@ -38,6 +38,15 @@ def art(repo):
 region = re.compile(r'\((?:USA|US|World|[^()]*, USA)(?:[, )])')
 bad = re.compile(r'\((?:Beta|Prototype|Proto|Demo|Sample|Hack|Unl|Debug|Pirate|Homebrew|Preview|Alpha|Virtual Console|Bonus Disc|Kiosk|Aftermarket|Test Program|Promo|Trial|Not for Resale|Disc [2-9])\b',re.I)
 (out/'NOTICE.txt').write_text('Adapted from https://github.com/libretro/libretro-database/tree/'+rev+' by Libretro contributors. USA retail selection, normalized and indexed. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\n')
+from retail import allowed
+from serial_art import serial_index
+serials=serial_index(get)
+print('Indexed serials',len(serials),flush=True)
+def normalized(n):
+    t=key(n)
+    article=re.fullmatch(r'(.+), (the|a|an)', t)
+    if article: t=article[2]+' '+article[1]
+    return re.sub(r"[ .:_!?’'\-]",'',t)
 for sys,repo in systems:
     raw=(Path('database/rdb')/(repo.replace('_',' ')+'.rdb')).read_bytes()
     assert raw[:8]==b'RARCHDB\0'
@@ -48,8 +57,11 @@ for sys,repo in systems:
         return re.sub(r'[&*/:`<>?\\|"]','_',n)
     bytitle={}
     for n in sorted(paths,key=lambda x: ('(USA' not in x,len(x),x)):
-        if not bad.search(n):
+        if not bad.search(n) and not re.search(r'\b(?:Demo|Kiosk|Sampler|Preview|Trade Demo)\b',n,re.I):
             bytitle.setdefault(key(n),n)
+    loose={}
+    for title,original in bytitle.items():
+        loose.setdefault(normalized(title),set()).add(original)
     for r in msgpack.Unpacker(io.BytesIO(raw[16:int.from_bytes(raw[8:16],"big")]),raw=True,strict_map_key=False):
         if not r: break
         def field(k):
@@ -59,6 +71,7 @@ for sys,repo in systems:
         if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\[|Virtual Console|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
         title=region.split(name)[0].strip()
         serial=field('serial')
+        if not allowed(sys,name,serial,field('publisher')): continue
         identity=key(name)
         if sys=='nintendo_gamecube':
             if re.search(r'Service Disc|Interactive Multi-Game|Preview Disc|Kiosk|Demo Disc|\(Bonus',name,re.I): continue
@@ -71,6 +84,9 @@ for sys,repo in systems:
         ident=hashlib.sha256((sys+'|'+identity).encode()).hexdigest()[:32]
         n=clean(name)
         match=n if n in paths else bytitle.get(key(n)) or bytitle.get(key(clean(name.replace(': ', ' - '))))
+        if not match and sys not in ('nintendo_gamecube','nintendo_nintendo_ds'):
+            options=loose.get(normalized(n),set())
+            if len(options)==1: match=next(iter(options))
         if match: aliases.setdefault(ident,match)
         score=(sys=='nintendo_gamecube' and len(serial)==6,'(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
         if ident in rows and score<=rows[ident][0]: continue
@@ -91,8 +107,12 @@ for sys,repo in systems:
         for _,row in sorted(rows.values(),key=lambda v:v[1][2].casefold()):
             match=aliases.get(row[0])
             url=''
+            version=''
+            serial=row[3].upper()
             if match:
                 url='https://raw.githubusercontent.com/libretro-thumbnails/'+repo+'/'+tree+'/Named_Boxarts/'+quote(match)+'.png'
+            elif (sys,serial) in serials:
+                url,version=serials[sys,serial]
             elif sys=='nintendo_gamecube' and re.fullmatch('[A-Z0-9]{6}',row[3]):
                 url='https://art.gametdb.com/wii/cover/US/'+row[3]+'.png'
             elif sys=='nintendo_nintendo_ds' and re.fullmatch('[A-Z0-9]{4}',row[3]):
@@ -102,5 +122,5 @@ for sys,repo in systems:
             if archived and edition(archived) and edition(archived)==edition(row[1]):
                 row[1]=archived
                 row[2]=archived.partition(' (USA')[0]
-            print(json.dumps(row+[url,paths.get(match,url)],ensure_ascii=False),file=f)
+            print(json.dumps(row+[url,version or paths.get(match,url)],ensure_ascii=False),file=f)
     print('unmatched',missing,flush=True)

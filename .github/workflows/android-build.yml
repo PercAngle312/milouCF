@@ -29,6 +29,7 @@ jobs:
           sparse-checkout: rdb
           persist-credentials: false
       - run: pip install msgpack==1.1.1
+      - run: python -m unittest discover -s tools
       - run: python tools/catalog.py
         env:
           GH_TOKEN: ${{ github.token }}
@@ -74,17 +75,17 @@ jobs:
           trap 'rm -f "$key"' EXIT
           if python3 .github/scripts/restore-keystore.py "$key"; then
             echo "preview=false" >> "$GITHUB_OUTPUT"
-            echo "name=MilouCF-1.0.11" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.12" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Release identity unavailable. Creating a separate, single-build preview."
             echo "preview=true" >> "$GITHUB_OUTPUT"
-            echo "name=MilouCF-1.0.11-preview" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.12-preview" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test and assemble release
         env:
-          MILOU_VERSION_CODE: 11
-          MILOU_VERSION_NAME: 1.0.11
+          MILOU_VERSION_CODE: 12
+          MILOU_VERSION_NAME: 1.0.12
           MILOU_PREVIEW: ${{ steps.identity.outputs.preview }}
         run: bash .github/scripts/gradle-build.sh testDebugUnitTest assembleRelease
 

@@ -1,0 +1,33 @@
+"""Reject non-game media before choosing a US revision or matching its art."""
+import re
+
+NON_GAME = re.compile(r"""(?ix)
+\b(?:demos?|download-relay|nintendo\szone|the\smaking\sof|demonstration|sampler|kiosk|trailer|promo|prototype|beta|firmware|
+jampack|gameshark|codebreaker|action\sreplay|xploder|game\sgenie|bios|
+preview\s(?:disc|disk|cd)|service\sdisc|test\sdisc|boot\sdisc|bonus\sdisc|
+start[-\s]?up\sdisc|soundtrack\sdisc|terminal\sdisc|utility\sdisc|
+dvd\splayer|character\sunlock|distribution\s\d{4}|save\sdata|
+(?:web|internet|nintendo\sds)\sbrowser|wi-fi\s(?:connection|kiosk)|
+ds\s(?:broadcast|download\sstation)|movie\splayer|playstation\sunderground|
+(?:dreamcast|playstation|xbox)\s(?:2\s)?magazine|nintendo\sds\sguide|
+cheats?\s['’]?n\s+codes|sewing\smachine\soperation|infogenius|
+pizza\shut\sdisc|asciiware\straining|seizou\skensa|flying\sbulbs|
+namco\stransmission|playonline\sviewer|erase\sprogram|interactive\smulti-game
+)\b|\((?:PAL|video|the\smaking\sof|sample|unl|pirate|aftermarket|hack|proto|debug|trade\sdemo)\b
+""")
+
+def allowed(system, name, serial, publisher):
+    if NON_GAME.search(name):
+        return False
+    if system=='sony_playstation' and not serial.startswith(('SCUS-', 'SLUS-')):
+        return False
+    if system=='sony_playstation_2' and (not serial.startswith(('SCUS-', 'SLUS-')) or
+            name.startswith(('989 Sports (USA)', 'Linux (for PlayStation', 'Welcome to the World of Online Gaming'))):
+        return False
+    if system=='sony_playstation_portable' and 'Bonus 3-Game DVD' in name:
+        return False
+    if system=='sega_genesis' and serial=='00000000-00' and '(World)' in name and not publisher:
+        return False
+    if system=='nintendo_gameboy_advance' and '(World)' in name and serial.endswith('J') and '(Ja)' in name:
+        return False
+    return True
