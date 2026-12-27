@@ -62,7 +62,8 @@ fun MinervaRomList(
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CoverArtImage(consoleId = consoleId, gameName = rom.fileName)\n                    Text(
+                    CoverArtImage(consoleId = consoleId, gameName = rom.fileName)
+                    Text(
                         text = rom.title,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 2,
