@@ -66,6 +66,8 @@ class StoreNavigationTest {
                 capture("game-page")
                 ui.onNodeWithText("Close").performClick()
                 ui.onNodeWithText("Discover").performClick()
+                waitFor(hasTestTag("console-list"))
+                ui.onNodeWithTag("console-list").performScrollToIndex(1)
                 waitFor(hasTestTag("shelf-nintendo_nintendo_64"))
                 ui.onNodeWithTag("shelf-nintendo_nintendo_64").performScrollToIndex(10)
                 ui.onNodeWithContentDescription("View all Nintendo 64 games").performClick()
