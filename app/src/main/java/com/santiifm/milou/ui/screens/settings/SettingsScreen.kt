@@ -85,6 +85,12 @@ fun SettingsScreen(
                 StoreButton("Console folders") { navController.openStore(NavRoutes.Sources) }
             }
         }
+        val art = androidx.compose.runtime.remember { context.getSharedPreferences("minerva_catalog_cache", 0) }
+        val repair = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        StoreButton(if (repair.value) "Restart to resume cover setup" else "Check missing covers on next start") {
+            art.edit().remove("artVersion").apply()
+            repair.value = true
+        }
         Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         val repoPrefs = androidx.compose.runtime.remember { context.getSharedPreferences("direct", 0) }
         val roots = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(repoPrefs.getString("roots", "").orEmpty()) }

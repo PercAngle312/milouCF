@@ -40,6 +40,14 @@ for sys,repo in systems:
     raw=(Path('database/rdb')/(repo.replace('_',' ')+'.rdb')).read_bytes()
     assert raw[:8]==b'RARCHDB\0'
     rows={}
+    aliases={}
+    paths,tree=art(repo)
+    def clean(n):
+        return re.sub(r'[&*/:`<>?\\|"]','_',n)
+    bytitle={}
+    for n in sorted(paths,key=lambda x: ('(USA' not in x,len(x),x)):
+        if not bad.search(n):
+            bytitle.setdefault(key(n),n)
     for r in msgpack.Unpacker(io.BytesIO(raw[16:int.from_bytes(raw[8:16],"big")]),raw=True,strict_map_key=False):
         if not r: break
         def field(k):
@@ -48,21 +56,29 @@ for sys,repo in systems:
         name=field('name')
         if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\[|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
         title=region.split(name)[0].strip()
-        ident=hashlib.sha256((sys+'|'+key(name)).encode()).hexdigest()[:32]
-        score=('(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
+        serial=field('serial')
+        identity=key(name)
+        if sys=='nintendo_gamecube':
+            if re.search(r'Service Disc|Interactive Multi-Game|Preview Disc|Kiosk|Demo Disc|\(Bonus',name,re.I): continue
+            if serial.startswith('DL-DOL-'): identity=serial[7:11]
+            elif len(serial)==6: identity=serial[:4]
+        elif sys in ('nintendo_nintendo_ds','nintendo_nintendo_3ds'):
+            if serial.startswith('WUP-') or not serial: continue
+            identity=serial[-4:]
+        elif sys=='sony_playstation_portable' and serial.startswith('NP'): continue
+        ident=hashlib.sha256((sys+'|'+identity).encode()).hexdigest()[:32]
+        n=clean(name)
+        match=n if n in paths else bytitle.get(key(n)) or bytitle.get(key(clean(name.replace(': ', ' - '))))
+        if match: aliases.setdefault(ident,match)
+        score=(sys=='nintendo_gamecube' and len(serial)==6,'(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
         if ident in rows and score<=rows[ident][0]: continue
         rows[ident]=(score,[ident,name+'.zip',title,field('serial'),field('publisher'),field('releaseyear'),field('genre'),(r.get(b'sha1') or b'').hex(),field('size')])
     assert rows,sys
-    print(sys,len(rows),list(rows.values())[0][1],flush=True)
-    paths,tree=art(repo)
-    bytitle={}
-    for n in sorted(paths,key=lambda x: ('(USA' not in x,len(x),x)):
-        bytitle.setdefault(key(n),n)
+    print(sys,len(rows),flush=True)
     missing=0
     with (out/(sys+'.jsonl')).open('w') as f:
         for _,row in sorted(rows.values(),key=lambda v:v[1][2].casefold()):
-            n=re.sub(r'[&*/:`<>?\\|"]','_',row[1][:-4])
-            match=n if n in paths else bytitle.get(key(n))
+            match=aliases.get(row[0])
             url=''
             if match:
                 url='https://raw.githubusercontent.com/libretro-thumbnails/'+repo+'/'+tree+'/Named_Boxarts/'+quote(match)+'.png'

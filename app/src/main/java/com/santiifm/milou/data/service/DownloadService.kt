@@ -72,7 +72,7 @@ class DownloadService @Inject constructor(
         downloadEntities[file.fileName] = file
         startForegroundService()
 
-        val job = serviceScope.launch {
+        val job = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 downloadSemaphore.withPermit {
                     // Brief delay to allow the foreground service and initial UI state to settle
@@ -91,10 +91,11 @@ class DownloadService @Inject constructor(
                     if (file.downloadUrl.startsWith("catalog:")) e.message ?: "Transfer failed." else "Transfer failed.")
                 checkServiceLifecycle()
             } finally {
-                downloadJobs.remove(file.fileName)
+                downloadJobs.remove(file.fileName, coroutineContext[Job]!!)
             }
         }
         downloadJobs[file.fileName] = job
+        job.start()
     }
 
     fun cancelDownload(fileName: String) {
@@ -102,7 +103,7 @@ class DownloadService @Inject constructor(
         val entity = downloadEntities[fileName] ?: return
         serviceScope.launch {
             if (entity.isTorrent) torrentDownloadService.cancelDownload(entity)
-            else updateStatus(fileName, DownloadStatus.STOPPED)
+
         }
     }
 
@@ -112,7 +113,7 @@ class DownloadService @Inject constructor(
         // Reset the existing list entry in place — calling startDownload would add a duplicate.
         downloadProgressTracker.resetDownloadForRetry(fileName)
         startForegroundService()
-        val job = serviceScope.launch {
+        val job = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 downloadSemaphore.withPermit {
                     delay(1000L)
@@ -129,10 +130,11 @@ class DownloadService @Inject constructor(
                     if (entity.downloadUrl.startsWith("catalog:")) e.message ?: "Transfer failed." else "Transfer failed.")
                 checkServiceLifecycle()
             } finally {
-                downloadJobs.remove(entity.fileName)
+                downloadJobs.remove(entity.fileName, coroutineContext[Job]!!)
             }
         }
         downloadJobs[entity.fileName] = job
+        job.start()
     }
 
     fun deleteDownload(fileName: String, deleteFile: Boolean = false) {
@@ -284,7 +286,7 @@ class DownloadService @Inject constructor(
         if (file.downloadUrl.startsWith("catalog:")) {
             val uri = downloadFileManager.getDownloadDirectoryUri(file)
             check(uri != android.net.Uri.EMPTY) { "Choose a writable ROMs folder in Settings." }
-            val (part, actual) = DirectProvider.fetch(context,file,downloadProgressTracker,downloadFileManager)
+            val (part, actual) = DirectProvider.fetch(context,file,downloadProgressTracker)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val folder = downloadFileManager.getSubPath(file)
             if (actual.fileExtension in setOf("zip","7z") && settingsRepository.autoUnzip.first()) {

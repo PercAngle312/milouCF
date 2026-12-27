@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: milou-release-build-${{ github.ref }}
+  group: milou-catalog-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -131,6 +131,7 @@ jobs:
           if-no-files-found: error
 
   storefront-check:
+    needs: catalog
     if: contains(github.event.head_commit.message, '[ui-test]') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -138,6 +139,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-catalog
+          path: app/src/main/assets/catalog
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -179,12 +184,12 @@ jobs:
           adb shell wm density
           adb install -t app/build/outputs/apk/debug/app-debug.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 150 adb shell am instrument -w -e class com.santiifm.milou.StoreNavigationTest com.santiifm.milou.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          timeout 240 adb shell am instrument -w -e class com.santiifm.milou.StoreNavigationTest,com.santiifm.milou.OfflineTransferTest com.santiifm.milou.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           mkdir -p review
           for name in discover games game-page missing-folder; do
             adb exec-out run-as com.santiifm.milou cat "files/$name.png" > "review/$name.png" || true
           done
-          grep -q 'OK (1 test)' result.txt || { adb logcat -d -s AndroidRuntime:E | tail -60; exit 1; }
+          grep -q 'OK (3 tests)' result.txt || { adb logcat -d -s AndroidRuntime:E | tail -60; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

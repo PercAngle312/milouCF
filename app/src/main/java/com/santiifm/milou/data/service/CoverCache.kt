@@ -11,7 +11,7 @@ object CoverCache {
     private fun ByteArray.hex() = joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 
     fun file(context: Context, system: String, name: String): File {
-        val key = MessageDigest.getInstance("SHA-256").digest("$system/$name".toByteArray()).hex()
+        val key = MessageDigest.getInstance("SHA-256").digest((system + "/" + name.substringBeforeLast('.').substringBefore(" (USA").substringBefore(" (World").lowercase()).toByteArray()).hex()
         return File(context.noBackupFilesDir, "art/$key.webp")
     }
 
@@ -19,7 +19,11 @@ object CoverCache {
         val target = file(context, system, game.fileName)
         target.parentFile!!.mkdirs()
         val marker = File(target.path + ".version")
-        if (target.length() > 0 && marker.isFile && marker.readText() == game.blob) return
+        if (target.length() > 0 && marker.isFile && marker.readText() == game.blob) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(target.path, bounds)
+            if (bounds.outWidth == 300 && bounds.outHeight > 0) return
+        }
         val connection = URL(game.artwork).openConnection().apply {
             connectTimeout = 6000
             readTimeout = 12000

@@ -93,9 +93,7 @@ class MinervaArchiveService @Inject constructor(
     }
 
     /**
-     * Loads the complete eligible catalog for a console. MiNERVA paginates each
-     * console alias independently, so walk every page before merging aliases.
-     * The UI can then browse the catalog without requiring a search or Load More.
+     * Release catalogs come from APK assets. Debug emulator fixtures may override a system.
      */
     suspend fun searchEntireCatalog(consoleId: String): List<MinervaRom> =
         withContext(Dispatchers.IO) {

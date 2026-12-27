@@ -388,7 +388,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun prepareGame(rom: MinervaRom, consoleId: String) {
-        // Put the item in Downloads before any storage or torrent metadata work.
+        // Put the item in Downloads before checking storage and provider availability.
         // The user can see PREPARING immediately instead of waiting on the game dialog.
         downloadProgressTracker.addDownload(
             DownloadItemModel(
@@ -405,7 +405,6 @@ class HomeViewModel @Inject constructor(
 
         try {
             withContext(Dispatchers.IO) {
-                checkFolder(consoleId)
                 val file = com.santiifm.milou.data.local.entity.DownloadableFileEntity(
                     name = rom.title, fileName = rom.fileName, consoleId = consoleId,
                     downloadUrl = "catalog:${rom.id}", fileExtension = "zip")

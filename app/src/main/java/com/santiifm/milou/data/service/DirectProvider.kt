@@ -38,7 +38,7 @@ internal object DirectProvider {
         error("Too many redirects.")
     }
 
-    suspend fun fetch(context: Context, file: DownloadableFileEntity, tracker: DownloadProgressTracker, manager: DownloadFileManager): Pair<File, DownloadableFileEntity> {
+    suspend fun fetch(context: Context, file: DownloadableFileEntity, tracker: DownloadProgressTracker): Pair<File, DownloadableFileEntity> {
         val roots = context.getSharedPreferences("direct",0).getString("roots","").orEmpty()
             .lines().map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }.distinct()
         check(roots.isNotEmpty()) { "Add an authorized HTTPS repository in Settings, then retry." }
@@ -73,7 +73,7 @@ internal object DirectProvider {
                     marker.writeText(hash)
                 }
                 val actual = file.copy(fileSize=size, fileExtension=ext)
-                tracker.addDownload(manager.createDownloadItem(actual))
+                tracker.addDownload(com.santiifm.milou.data.model.DownloadItemModel(actual.name, actual.fileName, 0f, 0f, size, 0L, com.santiifm.milou.data.model.DownloadStatus.DOWNLOADING))
                 if (part.length() < size) {
                     val c = connect(row.getString("url"),part.length())
                     try {
