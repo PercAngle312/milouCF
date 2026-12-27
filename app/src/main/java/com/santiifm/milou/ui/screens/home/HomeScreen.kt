@@ -39,13 +39,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.santiifm.milou.R
 import com.santiifm.milou.ui.screens.home.components.RomList
-import com.santiifm.milou.ui.screens.home.components.CoverArtImage\nimport com.santiifm.milou.ui.screens.home.components.MinervaRomList
+import com.santiifm.milou.ui.screens.home.components.CoverArtImage
+import com.santiifm.milou.ui.screens.home.components.MinervaRomList
 import com.santiifm.milou.ui.screens.home.components.MinervaConsoleFilterButton
 import com.santiifm.milou.ui.screens.home.components.SearchSection
 import kotlinx.coroutines.launch
-import coil.compose.AsyncImage
-import androidx.compose.ui.layout.ContentScale
-import com.santiifm.milou.util.CoverArtUrl
 import com.santiifm.milou.data.service.MinervaArchiveService
 
 @OptIn(ExperimentalMaterial3Api::class)
