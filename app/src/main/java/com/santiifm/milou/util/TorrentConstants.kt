@@ -1,7 +1,7 @@
 package com.santiifm.milou.util
 
 object TorrentConstants {
-    const val METADATA_FETCH_TIMEOUT_MS = 20_000L
+    const val METADATA_FETCH_TIMEOUT_MS = 120_000L
     const val METADATA_POLL_INTERVAL_MS = 500L
     const val SESSION_FLAGS = 0x003L
 
