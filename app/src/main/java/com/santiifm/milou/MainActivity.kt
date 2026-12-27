@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -21,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -30,6 +32,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalContext
+import com.santiifm.milou.R
 import com.santiifm.milou.ui.components.MilouTopBar
 import com.santiifm.milou.ui.navigation.NavRoutes
 import com.santiifm.milou.ui.screens.contact.ContactScreen
@@ -143,7 +146,22 @@ private fun StoreBottomNavigation(navController: NavController, currentRoute: St
                         restoreState = true
                     }
                 },
-                icon = { Text(label.take(1), fontWeight = FontWeight.Bold) },
+                icon = {
+                    val iconId = when (route) {
+                        NavRoutes.Home -> R.drawable.ic_gamepad
+                        NavRoutes.Downloads -> R.drawable.ic_folder
+                        NavRoutes.Sources -> R.drawable.ic_filter
+                        NavRoutes.Settings -> R.drawable.ic_more_vert
+                        NavRoutes.Contact -> R.drawable.ic_github
+                        else -> R.drawable.ic_gamepad
+                    }
+                    Icon(
+                        painter = painterResource(iconId),
+                        contentDescription = label,
+                        tint = if (currentRoute == route.route) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall) }
             )
         }
