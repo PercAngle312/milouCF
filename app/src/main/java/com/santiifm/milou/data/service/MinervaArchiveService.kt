@@ -1,6 +1,10 @@
 package com.santiifm.milou.data.service
 
 import android.util.Log
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.gson.JsonArray
@@ -22,7 +26,11 @@ import javax.inject.Singleton
  * "download this game" flow.
  */
 @Singleton
-class MinervaArchiveService @Inject constructor() {
+class MinervaArchiveService @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+    private val cachePrefs by lazy { context.getSharedPreferences("minerva_catalog_cache", Context.MODE_PRIVATE) }
+    private val gson = Gson()
     suspend fun search(
         query: String = "",
         console: String = "",
@@ -88,6 +96,13 @@ class MinervaArchiveService @Inject constructor() {
      */
     suspend fun searchEntireCatalog(consoleId: String): List<MinervaRom> =
         withContext(Dispatchers.IO) {
+            val cacheKey = "catalog_$consoleId"
+            val cachedJson = cachePrefs.getString(cacheKey, null)
+            if (!cachedJson.isNullOrBlank()) {
+                val type = object : TypeToken<List<MinervaRom>>() {}.type
+                runCatching { gson.fromJson<List<MinervaRom>>(cachedJson, type) }
+                    .getOrNull()?.let { return@withContext it }
+            }
             val aliases = consoleFiltersFor(consoleId)
             require(aliases.isNotEmpty()) { "MiNERVA does not support this console yet." }
             val merged = linkedMapOf<String, MinervaRom>()
@@ -100,7 +115,9 @@ class MinervaArchiveService @Inject constructor() {
                     offset += PAGE_SIZE
                 }
             }
-            deduplicateGames(merged.values)
+            deduplicateGames(merged.values).also { games ->
+                cachePrefs.edit().putString(cacheKey, gson.toJson(games)).commit()
+            }
         }
 
     companion object {
