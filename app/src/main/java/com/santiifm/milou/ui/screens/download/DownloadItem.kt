@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,11 +41,13 @@ fun DownloadItem(
 ) {
     val assets = item.getStatusAssets()
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(14.dp)
+      ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
@@ -114,7 +118,7 @@ fun DownloadItem(
                 strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
             )
             Text(
-                text = "Finding torrent metadata and preparing download…",
+                text = item.statusMessage ?: "Finding torrent metadata and preparing download…",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -168,6 +172,13 @@ fun DownloadItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        } else if (item.status == DownloadStatus.FAILED) {
+            Text(
+                text = item.statusMessage ?: "Download failed. You can try again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         } else if (item.status == DownloadStatus.COMPLETED) {
             Spacer(modifier = Modifier.width(8.dp))
             
@@ -178,6 +189,7 @@ fun DownloadItem(
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
+      }
     }
 }
 
