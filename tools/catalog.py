@@ -35,7 +35,7 @@ region = re.compile(r'\((?:USA|US|World|[^()]*, USA)(?:[, )])')
 bad = re.compile(r'\((?:Beta|Proto|Demo|Sample|Hack|Unl|Debug|Pirate|Homebrew|Preview|Alpha|Virtual Console|Bonus Disc|Kiosk|Aftermarket|Test Program|Promo|Trial|Not for Resale|Disc [2-9])\b',re.I)
 (out/'NOTICE.txt').write_text('Adapted from https://github.com/libretro/libretro-database/tree/'+rev+' by Libretro contributors. USA retail selection, normalized and indexed. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\n')
 for sys,repo in systems:
-    raw=get(base+'rdb/'+quote(repo.replace('_',' '))+'.rdb')
+    raw=(Path('database/rdb')/(repo.replace('_',' ')+'.rdb')).read_bytes()
     assert raw[:8]==b'RARCHDB\0'
     rows={}
     for r in msgpack.Unpacker(io.BytesIO(raw[16:int.from_bytes(raw[8:16],"big")]),raw=True,strict_map_key=False):
@@ -44,7 +44,7 @@ for sys,repo in systems:
             v=r.get(k.encode(),b'')
             return v.decode(errors='replace').strip('\0 ') if isinstance(v,bytes) else str(v)
         name=field('name')
-        if not region.search(name) or bad.search(name): continue
+        if not region.search(name) or bad.search(name) or re.search(r"Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
         title=region.split(name)[0].strip()
         ident=hashlib.sha256((sys+'|'+key(name)).encode()).hexdigest()[:32]
         score=('(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
