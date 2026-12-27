@@ -1,6 +1,7 @@
 package com.santiifm.milou.ui.screens.download
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,12 +12,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -24,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.santiifm.milou.R
+import com.santiifm.milou.data.model.DownloadStatus
 
 @Composable
 fun DownloadScreen(
@@ -31,6 +37,14 @@ fun DownloadScreen(
     viewModel: DownloadViewModel = hiltViewModel()
 ) {
     val downloads by viewModel.downloads.collectAsState()
+    var selectedFilter by remember { mutableStateOf("All") }
+    val activeCount = downloads.count { it.status in setOf(DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.COPYING, DownloadStatus.UNZIPPING) }
+    val finishedCount = downloads.size - activeCount
+    val visibleDownloads = when (selectedFilter) {
+        "Active" -> downloads.filter { it.status in setOf(DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.COPYING, DownloadStatus.UNZIPPING) }
+        "Finished" -> downloads.filter { it.status !in setOf(DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.COPYING, DownloadStatus.UNZIPPING) }
+        else -> downloads
+    }
     val showDeleteConfirmation by viewModel.showDeleteConfirmation.collectAsState()
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -42,10 +56,31 @@ fun DownloadScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (!isLandscape) {
-            Text(
-                text = "Downloads",
-                style = MaterialTheme.typography.titleLarge
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "YOUR DOWNLOADS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Downloads",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = "$activeCount active  ·  $finishedCount finished",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "Active", "Finished").forEach { filter ->
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    label = { Text(filter) }
+                )
+            }
         }
         if (downloads.isEmpty()) {
             Card(
@@ -71,7 +106,7 @@ fun DownloadScreen(
                 contentPadding = PaddingValues(bottom = 64.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(downloads, key = { it.fileName }) { item ->
+                items(visibleDownloads, key = { it.fileName }) { item ->
                     DownloadItem(item = item, viewModel = viewModel)
                 }
             }
