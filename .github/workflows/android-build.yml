@@ -59,7 +59,7 @@ jobs:
           MILOU_VERSION_CODE: 10
           MILOU_VERSION_NAME: 1.0.10
           MILOU_PREVIEW: ${{ steps.identity.outputs.preview }}
-        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+        run: bash .github/scripts/gradle-build.sh testDebugUnitTest assembleRelease
 
       - name: Sign and verify release variant
         if: github.ref == 'refs/heads/feature/cover-art-browser'
@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          ./gradlew assembleDebug assembleDebugAndroidTest > compile.log 2>&1 &
+          bash .github/scripts/gradle-build.sh assembleDebug assembleDebugAndroidTest > compile.log 2>&1 &
           compilation=$!
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
