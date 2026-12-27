@@ -150,7 +150,7 @@ fun HomeScreen(
                     )
                 }
 
-                if (isMinervaMode) {
+                if (showMinervaCatalog) {
                     val selectedConsole = consoles.firstOrNull { it.id in selectedConsoles }
                     MinervaRomList(
                         roms = minervaResults,
