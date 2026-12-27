@@ -63,6 +63,15 @@ class DownloadProgressTracker @Inject constructor() {
         return _downloads.value
     }
 
+    fun isActiveDownload(fileName: String): Boolean = _downloads.value.any { item ->
+        item.fileName == fileName && item.status in setOf(
+            DownloadStatus.PREPARING,
+            DownloadStatus.DOWNLOADING,
+            DownloadStatus.COPYING,
+            DownloadStatus.UNZIPPING
+        )
+    }
+
     fun resetDownloadForRetry(fileName: String) {
         _downloads.update { list ->
             list.map { item ->
