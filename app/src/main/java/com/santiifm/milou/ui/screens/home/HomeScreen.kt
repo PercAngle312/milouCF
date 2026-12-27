@@ -74,7 +74,7 @@ fun HomeScreen(
     var isGridView by remember { mutableStateOf(true) }
 
     LaunchedEffect(consoles, showMinervaCatalog) {
-        if (showMinervaCatalog && !initialConsoleChosen && consoles.isNotEmpty()) {
+        if (showMinervaCatalog && !initialConsoleChosen && selectedConsoles.isEmpty() && consoles.isNotEmpty()) {
             val initialConsole = consoles.firstOrNull {
                 it.id == "nintendo_gamecube" &&
                     MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
