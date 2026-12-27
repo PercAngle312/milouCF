@@ -11,6 +11,9 @@ import com.santiifm.milou.data.repository.ConsoleRepository
 import com.santiifm.milou.data.repository.DownloadableFileRepository
 import com.santiifm.milou.data.repository.SettingsRepository
 import com.santiifm.milou.data.service.DownloadService
+import com.santiifm.milou.data.service.DownloadProgressTracker
+import com.santiifm.milou.data.model.DownloadItemModel
+import com.santiifm.milou.data.model.DownloadStatus
 import com.santiifm.milou.data.service.MinervaArchiveService
 import com.santiifm.milou.data.service.MinervaRom
 import com.santiifm.milou.data.service.MinervaTorrentFileResolver
@@ -34,6 +37,7 @@ class HomeViewModel @Inject constructor(
     private val repository: DownloadableFileRepository,
     private val consoleRepository: ConsoleRepository,
     private val downloadService: DownloadService,
+    private val downloadProgressTracker: DownloadProgressTracker,
     private val settingsRepository: SettingsRepository,
     private val rescanStateHolder: RescanStateHolder,
     private val minervaArchiveService: MinervaArchiveService,
@@ -82,6 +86,9 @@ class HomeViewModel @Inject constructor(
 
     private val _minervaError = MutableStateFlow<String?>(null)
     val minervaError: StateFlow<String?> = _minervaError.asStateFlow()
+
+    private val _minervaDownloadPreparing = MutableStateFlow(false)
+    val minervaDownloadPreparing: StateFlow<Boolean> = _minervaDownloadPreparing.asStateFlow()
 
     private val _minervaHasMore = MutableStateFlow(false)
     val minervaHasMore: StateFlow<Boolean> = _minervaHasMore.asStateFlow()
@@ -365,6 +372,20 @@ class HomeViewModel @Inject constructor(
                 "Set and grant access to a download folder in settings first."
             }
 
+            // Add a visible queue row before the potentially slow magnet metadata lookup.
+            // DownloadService replaces this PREPARING row with the live torrent item.
+            downloadProgressTracker.addDownload(
+                DownloadItemModel(
+                    name = rom.title,
+                    fileName = rom.fileName,
+                    downloadSpeed = 0f,
+                    progress = 0f,
+                    fileSize = 0L,
+                    downloadedBytes = 0L,
+                    status = DownloadStatus.PREPARING
+                )
+            )
+
             // MiNERVA provides collection magnets, not direct per-game URLs. Resolve the
             // exact file entry before queueing it so the torrent client never grabs a sibling.
             val file = minervaTorrentFileResolver.resolve(rom, selected.single())
@@ -374,6 +395,7 @@ class HomeViewModel @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             _minervaError.value = error.message ?: "Could not prepare this MiNERVA file."
+            downloadProgressTracker.updateDownloadStatus(rom.fileName, DownloadStatus.FAILED)
             false
         } finally {
             _minervaDownloadPreparing.value = false
