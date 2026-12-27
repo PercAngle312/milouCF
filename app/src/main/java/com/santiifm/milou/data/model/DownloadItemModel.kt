@@ -3,6 +3,7 @@ package com.santiifm.milou.data.model
 import com.santiifm.milou.R
 
 enum class DownloadStatus {
+    PREPARING,
     DOWNLOADING,
     COPYING,
     UNZIPPING,
@@ -44,6 +45,10 @@ data class DownloadItemModel(
     val status: DownloadStatus
 )
 fun DownloadItemModel.getStatusAssets(): StatusAssets = when (status) {
+    DownloadStatus.PREPARING -> StatusAssets(
+        currentStatusIcon = R.drawable.ic_arrow_down,
+        availableStatusIcons = intArrayOf()
+    )
     DownloadStatus.DOWNLOADING ->
         StatusAssets(
             currentStatusIcon = R.drawable.ic_arrow_down,
