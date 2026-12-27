@@ -1,5 +1,7 @@
 package com.santiifm.milou.util
 
+import android.content.res.AssetManager
+import java.util.concurrent.ConcurrentHashMap
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -18,21 +20,43 @@ object CoverArtUrl {
         "sony_playstation_portable" to "Sony_-_PlayStation_Portable",
         "sony_playstation_2" to "Sony_-_PlayStation_2",
         "sony_playstation" to "Sony_-_PlayStation",
-        "sega_master_system" to "Sega_-_Master_System",
+        "sega_master_system" to "Sega_-_Master_System_-_Mark_III",
         "sega_genesis" to "Sega_-_Mega_Drive_-_Genesis",
         "sega_dreamcast" to "Sega_-_Dreamcast",
         "sega_cd" to "Sega_-_Mega-CD_-_Sega_CD"
     )
 
-    fun candidates(consoleId: String, gameName: String): List<String> {
+    // Titles for which Libretro has a language, revision or disc suffix but no
+    // plain USA filename. Index only the console being displayed, off the UI thread.
+    private val aliases = ConcurrentHashMap<String, Map<String, String>>()
+
+    internal fun loadAliases(assets: AssetManager, id: String): Map<String, String> {
+        if (id !in thumbnailRepositories) return emptyMap()
+        return aliases.computeIfAbsent(id) {
+            try {
+                assets.open("cover-aliases/$id.txt").bufferedReader().useLines { lines ->
+                    lines.filter { it.isNotBlank() }.associateBy { aliasKey(it) }
+                }
+            } catch (_: java.io.IOException) { emptyMap() }
+        }
+    }
+
+    internal fun aliasKey(title: String) = title.substringBefore(" (USA").substringBefore(" (US)")
+        .substringBefore(" (Disc ").lowercase().filter { it.isLetterOrDigit() }
+
+    fun candidates(consoleId: String, gameName: String, index: Map<String, String> = emptyMap()): List<String> {
         val repository = thumbnailRepositories[consoleId.lowercase()] ?: return emptyList()
-        val names = titleCandidates(gameName)
+        val variants = titleCandidates(gameName)
+        val title = variants.firstOrNull() ?: return emptyList()
+        val alias = index[aliasKey(title)]
+        val names = (listOfNotNull(alias) + variants).distinct()
         val folder = repository.replace("_", " ")
         return names.flatMap { title ->
             val filename = encodePathSegment(title) + ".png"
             listOf(
                 "https://raw.githubusercontent.com/libretro-thumbnails/$repository/master/Named_Boxarts/$filename",
-                "https://thumbnails.libretro.com/${encodePathSegment(folder)}/Named_Boxarts/$filename"
+                "https://thumbnails.libretro.com/${encodePathSegment(folder)}/Named_Boxarts/$filename",
+                "https://cdn.jsdelivr.net/gh/libretro-thumbnails/$repository@master/Named_Boxarts/$filename"
             )
         }.distinct()
     }
@@ -62,6 +86,7 @@ object CoverArtUrl {
             .trim()
         if (plain.isNotBlank()) {
             candidates += "$plain (USA)"
+            if (" - " in plain) candidates += plain.replace(" - ", "_ ") + " (USA)"
             candidates += plain
         }
         return candidates.toList()

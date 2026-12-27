@@ -56,13 +56,13 @@ class StoreNavigationTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitFor(hasContentDescription("Super Smash Bros. Melee"))
                 ui.onNodeWithText("Game page").assertIsDisplayed()
-                Thread.sleep(4500) // Let external art settle for the review image only.
+                Thread.sleep(16000) // Let external art settle for the review image only.
                 capture("discover")
                 ui.onNodeWithTag("shelf-nintendo_gamecube").performScrollToIndex(15)
                 ui.onNodeWithContentDescription("View all GameCube games").assertIsDisplayed().performClick()
                 waitFor(hasText("16 games", substring = true))
                 ui.onNodeWithText("GameCube  ▾").assertIsDisplayed()
-                Thread.sleep(3000)
+                Thread.sleep(7500)
                 capture("games")
                 ui.onNodeWithContentDescription("Animal Crossing").performClick()
                 waitFor(hasText("Download"))

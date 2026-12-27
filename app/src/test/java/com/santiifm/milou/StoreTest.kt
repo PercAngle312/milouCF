@@ -50,4 +50,13 @@ class StoreTest {
         assertTrue("Test (USA)" in names)
         assertTrue("Test" in names)
     }
+
+    @Test fun languageSuffixDoesNotHideBoxArt() {
+        val alias = "Diddy Kong Racing (USA) (En,Fr)"
+        val map = mapOf(CoverArtUrl.aliasKey(alias) to alias)
+        val urls = CoverArtUrl.candidates("nintendo_nintendo_64", "Diddy Kong Racing (USA).z64", map)
+        assertTrue(urls.first().contains("En%2CFr"))
+        assertTrue(urls.any { it.endsWith("%28USA%29.png") })
+        assertTrue(urls.any { it.contains("cdn.jsdelivr.net") })
+    }
 }

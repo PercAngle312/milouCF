@@ -47,17 +47,17 @@ jobs:
           trap 'rm -f "$key"' EXIT
           if python3 .github/scripts/restore-keystore.py "$key"; then
             echo "preview=false" >> "$GITHUB_OUTPUT"
-            echo "name=MilouCF-1.0.9" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.10" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Release identity unavailable. Creating a separate, single-build preview."
             echo "preview=true" >> "$GITHUB_OUTPUT"
-            echo "name=MilouCF-1.0.9-preview" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.10-preview" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test and assemble release
         env:
-          MILOU_VERSION_CODE: 9
-          MILOU_VERSION_NAME: 1.0.9
+          MILOU_VERSION_CODE: 10
+          MILOU_VERSION_NAME: 1.0.10
           MILOU_PREVIEW: ${{ steps.identity.outputs.preview }}
         run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
 
@@ -127,7 +127,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           image='system-images;android-35;google_apis;x86_64'
           timeout 240 sdkmanager 'emulator' "$image"
-          avdmanager create avd --name handheld -k "$image" --device pixel_5 --path "$ANDROID_AVD_HOME/handheld.avd" -f <<< no
+          avdmanager create avd --name handheld -k "$image" --device pixel_2 --path "$ANDROID_AVD_HOME/handheld.avd" -f <<< no
           test -s "$ANDROID_AVD_HOME/handheld.avd/config.ini"
           printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/handheld.avd" > "$ANDROID_AVD_HOME/handheld.ini"
           config="$ANDROID_AVD_HOME/handheld.avd/config.ini"

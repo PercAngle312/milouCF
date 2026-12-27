@@ -13,12 +13,13 @@ android {
 
     defaultConfig {
         applicationId = if (System.getenv("MILOU_PREVIEW") == "true") {
-            "com.santiifm.miloucf.preview"
+            "com.santiifm.miloucf.preview10"
         } else "com.santiifm.milou"
+        manifestPlaceholders["milouLabel"] = if (System.getenv("MILOU_PREVIEW") == "true") "MilouCF Preview" else "@string/app_name"
         minSdk = 29
         targetSdk = 36
-        versionCode = System.getenv("MILOU_VERSION_CODE")?.toIntOrNull() ?: 9
-        versionName = System.getenv("MILOU_VERSION_NAME") ?: "1.0.9"
+        versionCode = System.getenv("MILOU_VERSION_CODE")?.toIntOrNull() ?: 10
+        versionName = System.getenv("MILOU_VERSION_NAME") ?: "1.0.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

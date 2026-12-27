@@ -45,10 +45,10 @@ fun StoreHomeScreen(nav: NavController, vm: HomeViewModel) {
         val count = when {
             maxWidth < 480.dp -> 5
             maxWidth < 590.dp -> 7
-            maxWidth < maxHeight * 1.48f -> 8
+            maxWidth < maxHeight * 1.48f -> 9
             else -> 10
         }
-        val width = ((maxWidth - inset * 2 - gap * (count - 1)) / count).coerceIn(54.dp, 148.dp)
+        val width = ((maxWidth - inset * 2 - gap * (count - 1)) / count).coerceIn(48.dp, 148.dp)
         val height = width * 1.5f
         val hero = (maxHeight * .535f).coerceIn(206.dp, 420.dp)
         val state = rememberLazyListState()
