@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +52,7 @@ import com.santiifm.milou.data.service.MinervaArchiveService
 @Composable
 fun HomeScreen(
     navController: NavController,
+    showMinervaCatalog: Boolean = true,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val results by viewModel.results.collectAsState()
@@ -71,12 +70,11 @@ fun HomeScreen(
     val gameSynopsis by viewModel.gameSynopsis.collectAsState()
     val synopsisLoading by viewModel.synopsisLoading.collectAsState()
     val synopsisError by viewModel.synopsisError.collectAsState()
-    var isMinervaMode by remember { mutableStateOf(true) }
     var initialConsoleChosen by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(true) }
 
-    LaunchedEffect(consoles) {
-        if (!initialConsoleChosen && consoles.isNotEmpty()) {
+    LaunchedEffect(consoles, showMinervaCatalog) {
+        if (showMinervaCatalog && !initialConsoleChosen && consoles.isNotEmpty()) {
             val initialConsole = consoles.firstOrNull {
                 it.id == "nintendo_gamecube" &&
                     MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
@@ -90,8 +88,8 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(isMinervaMode, searchQuery, selectedConsoles, consoles) {
-        if (isMinervaMode) viewModel.searchMinerva()
+    LaunchedEffect(showMinervaCatalog, searchQuery, selectedConsoles, consoles) {
+        if (showMinervaCatalog) viewModel.searchMinerva()
     }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -132,55 +130,15 @@ fun HomeScreen(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        "DISCOVER",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        "Find your next game",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isMinervaMode) MaterialTheme.colorScheme.surfaceContainerHigh
-                            else MaterialTheme.colorScheme.primary
-                        ) {
-                            TextButton(onClick = { isMinervaMode = false }) {
-                                Text(
-                                    "My Library",
-                                    color = if (!isMinervaMode) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.padding(start = 8.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isMinervaMode) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            TextButton(onClick = { isMinervaMode = true }) {
-                                Text(
-                                    "Game Store",
-                                    color = if (isMinervaMode) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(
+                    if (showMinervaCatalog) "BROWSE CATALOG" else "YOUR LIBRARY",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                )
                 SearchSection(viewModel = viewModel, modifier = Modifier)
 
-                if (isMinervaMode) {
+                if (showMinervaCatalog) {
                     MinervaConsoleFilterButton(
                         consoles = consoles,
                         selectedConsoleId = consoles.firstOrNull { it.id in selectedConsoles }?.id,
