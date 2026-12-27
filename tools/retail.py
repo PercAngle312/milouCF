@@ -19,7 +19,19 @@ namco\stransmission|playonline\sviewer|erase\sprogram|interactive\smulti-game
 )\b|\((?:PAL|video|the\smaking\sof|sample|unl|pirate|aftermarket|hack|proto|debug|trade\sdemo)\b
 """)
 
+# Promo and utility discs whose names lack a demo tag. Keep IDs scoped to the system.
+EXCLUDED_IDS = {
+    'sony_playstation': {'SCUS-94960', 'SCUS-94799', 'SCUS-94472', 'SLUS-0XXXX',
+                         'SCUS-94190', 'SCUS-94256'},
+    'sony_playstation_2': {'SCUS-97153'},
+    'nintendo_gamecube': {'GPXE01'},
+}
+
 def allowed(system, name, serial, publisher):
+    if serial in EXCLUDED_IDS.get(system, ()):
+        return False
+    if re.search(r"\b(?:Promotional|Promotion|Atari Flashback|Arcade Legends Sega Mega Drive|Pokemon Box|PlayStation Picks|Blockbuster World Video Game Championship)\b",name,re.I):
+        return False
     if NON_GAME.search(name):
         return False
     if system=='sony_playstation' and not serial.startswith(('SCUS-', 'SLUS-')):

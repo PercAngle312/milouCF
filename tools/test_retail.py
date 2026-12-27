@@ -16,6 +16,11 @@ class RetailTest(unittest.TestCase):
                      'Discworld','Sonic Adventure 2 Battle','Dot Hack G.U. Vol. 1 - Rebirth']:
             self.assertTrue(allowed('system',name+' (USA)','',''),name)
 
+    def test_untagged_media(self):
+        self.assertFalse(allowed('sony_playstation','Slim Jim (USA)','SCUS-94472',''))
+        self.assertFalse(allowed('sony_playstation_2',"Vans Warped Tour '01 (USA)",'SCUS-97153',''))
+        self.assertTrue(allowed('sony_playstation','Test Drive 6 (USA)','SLUS-00839',''))
+
     def test_school_edition(self):
         self.assertFalse(allowed('sony_playstation','Classroom (USA)','LSP-123',''))
         self.assertTrue(allowed('sony_playstation','Game (USA)','SCUS-12345',''))

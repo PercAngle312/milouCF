@@ -112,7 +112,7 @@ for sys,repo in systems:
             match=aliases.get(row[0])
             url=''
             version=''
-            serial=row[3].upper()
+            serial=re.sub(r'^([SU][LC]US-[0-9]{5})(?:GH|CE|-[0-9F]|[A-Z])$',r'\1',row[3].upper())
             if match:
                 url='https://raw.githubusercontent.com/libretro-thumbnails/'+repo+'/'+tree+'/Named_Boxarts/'+quote(match)+'.png'
             elif (sys,serial) in serials:
