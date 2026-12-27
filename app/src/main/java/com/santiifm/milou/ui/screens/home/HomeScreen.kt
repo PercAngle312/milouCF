@@ -226,12 +226,16 @@ fun HomeScreen(
                             enabled = !minervaDownloadPreparing,
                             onClick = {
                                 scope.launch {
-                                    snackbarHostState.showSnackbar(message = "Looking up ${rom.title} in the archive…")
-                                    if (viewModel.startMinervaDownload(rom, context)) {
+                                    val progressMessage = launch {
+                                        snackbarHostState.showSnackbar(message = "Looking up ${rom.title} in the archive…")
+                                    }
+                                    val started = viewModel.startMinervaDownload(rom, context)
+                                    progressMessage.cancel()
+                                    if (started) {
                                         viewModel.closeMinervaDetails()
                                         snackbarHostState.showSnackbar(message = "${rom.title} added to Downloads. Check its progress there.")
                                     } else {
-                                        snackbarHostState.showSnackbar(message = minervaError ?: "Download could not be started.")
+                                        snackbarHostState.showSnackbar(message = viewModel.minervaError.value ?: "Download could not be started.")
                                     }
                                 }
                             }
