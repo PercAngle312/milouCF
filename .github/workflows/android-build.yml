@@ -31,13 +31,13 @@ jobs:
 
       - name: Build and test APK
         env:
-          MILOU_VERSION_CODE: 7
-          MILOU_VERSION_NAME: 1.0.7
+          MILOU_VERSION_CODE: 8
+          MILOU_VERSION_NAME: 1.0.8
         run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: milou-no-ota-debug
+          name: Milou-Game-Store-1.0.8-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
