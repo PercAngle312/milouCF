@@ -2,7 +2,10 @@
 import re
 
 NON_GAME = re.compile(r"""(?ix)
-\b(?:demos?|download-relay|nintendo\szone|the\smaking\sof|demonstration|sampler|kiosk|trailer|promo|prototype|beta|firmware|
+\b(?:demos?|previews?|the\strial|possible\sproto|bonus\splaystation\sdisc|
+bonus\sturbo\smode\sdisc|minolta|relay\s(?:version|station)|the\salbum|
+personal\sorganizer|digital\scompanion|what\sis\sx'eye|king\sjames\sbible|
+rev\sdisc\s*[2-9]|download-relay|nintendo\szone|the\smaking\sof|demonstration|sampler|kiosk|trailer|promo|prototype|beta|firmware|
 jampack|gameshark|codebreaker|action\sreplay|xploder|game\sgenie|bios|
 preview\s(?:disc|disk|cd)|service\sdisc|test\sdisc|boot\sdisc|bonus\sdisc|
 start[-\s]?up\sdisc|soundtrack\sdisc|terminal\sdisc|utility\sdisc|

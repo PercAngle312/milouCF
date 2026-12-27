@@ -6,7 +6,8 @@ class RetailTest(unittest.TestCase):
         for name in ['PlayStation Underground', 'Game Boy Player Start-Up Disc', 'Jampack',
                      'Ace (Trade Demo)', 'DS Download Station', 'Web Browser 2.0', 'Test Disc',
                      'Ace (Save Data)', 'Ace (Video)', 'GameShark', 'Trailer', 'Ace (Wi-Fi Kiosk)',
-                     'Transformers Demo Card', 'Squaresoft Mode 7 Demo', 'Secret Egg Distribution 2011']:
+                     'Rayman (Playable Game Preview)', 'Minolta 2420 Adj. Program', 'Sonic Adventure 2 - The Trial',
+                     'Game (Rev disc 2)', 'Transformers Demo Card', 'Squaresoft Mode 7 Demo', 'Secret Egg Distribution 2011']:
             self.assertFalse(allowed('system',name+' (USA)','',''),name)
 
     def test_actual_games(self):
