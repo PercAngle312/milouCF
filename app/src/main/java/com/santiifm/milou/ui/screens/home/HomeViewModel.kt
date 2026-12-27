@@ -354,23 +354,29 @@ class HomeViewModel @Inject constructor(
     }
 
     suspend fun startMinervaDownload(rom: MinervaRom, context: Context): Boolean {
-        val selected = _selectedConsoles.value
-        if (selected.size != 1) {
-            ToastUtil.showError(context, "Select exactly one system before downloading.")
-            return false
-        }
-        val downloadDirectory = settingsRepository.downloadDirectory.first()
-        if (downloadDirectory.isEmpty() || !StorageHelper.isValidUri(context, downloadDirectory)) {
-            ToastUtil.showError(context, "Set and grant access to a download folder in settings first.")
-            return false
-        }
+        if (_minervaDownloadPreparing.value) return false
+        _minervaDownloadPreparing.value = true
+        _minervaError.value = null
         return try {
+            val selected = _selectedConsoles.value
+            check(selected.size == 1) { "Select exactly one system before downloading." }
+            val downloadDirectory = settingsRepository.downloadDirectory.first()
+            check(downloadDirectory.isNotEmpty() && StorageHelper.isValidUri(context, downloadDirectory)) {
+                "Set and grant access to a download folder in settings first."
+            }
+
+            // MiNERVA provides collection magnets, not direct per-game URLs. Resolve the
+            // exact file entry before queueing it so the torrent client never grabs a sibling.
             val file = minervaTorrentFileResolver.resolve(rom, selected.single())
             downloadService.startDownload(file)
             true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
-            ToastUtil.showError(context, error.message ?: "Could not prepare this MiNERVA file.")
+            _minervaError.value = error.message ?: "Could not prepare this MiNERVA file."
             false
+        } finally {
+            _minervaDownloadPreparing.value = false
         }
     }
 
