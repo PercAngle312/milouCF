@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,11 +45,25 @@ fun MinervaRomList(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                text = "MiNERVA Archive · NTSC-U · $consoleName · ${roms.size} games",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
-            )
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp)) {
+                Text(
+                    text = "DISCOVER GAMES",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = consoleName,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "NTSC-U COLLECTION  •  ${roms.size} TITLES",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
         }
         if (error != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -59,10 +74,12 @@ fun MinervaRomList(
             Card(
                 onClick = { onRomClick(rom) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CoverArtImage(consoleId = consoleId, gameName = rom.fileName)
+                    CoverArtImage(consoleId = consoleId, gameName = rom.fileName, height = 190)
                     Text(
                         text = rom.title,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
