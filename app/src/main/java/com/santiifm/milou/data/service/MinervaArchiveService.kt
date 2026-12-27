@@ -264,7 +264,7 @@ data class MinervaRom(
     private companion object {
         val usRegion = Regex("""\((USA|US)(?:[, )])""", RegexOption.IGNORE_CASE)
         val excluded = Regex(
-            """(?:^|[\s._(\[-])(?:hacks?|protos?|prototypes?|betas?|demos?|translations?|translated|pirated?|unlicensed|homebrew|samples?|unofficial|preview|alpha\s*\d+|unl)(?:$|[\s._)\]-])""",
+            """(?:^|[\s._(\[-])(?:bonus disc|debug|hacks?|protos?|prototypes?|betas?|demos?|translations?|translated|pirated?|unlicensed|homebrew|samples?|unofficial|preview|alpha\s*\d+|unl)(?:$|[\s._)\]-])""",
             RegexOption.IGNORE_CASE
         )
     }

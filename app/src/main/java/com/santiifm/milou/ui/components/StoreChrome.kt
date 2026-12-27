@@ -107,14 +107,18 @@ fun StoreHeader(nav: NavController, route: String, vm: HomeViewModel) {
 fun InfoStrip(nav: NavController, vm: HomeViewModel) {
     val system by vm.system.collectAsState()
     val games by vm.minervaResults.collectAsState()
+    val consoles by vm.consoles.collectAsState()
+    val count = consoles.count { it.id in com.santiifm.milou.ui.screens.home.systemOrder }
     BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFF191B26))) {
+        val availableWidth = maxWidth
         Row(Modifier.fillMaxWidth().padding(horizontal = (maxWidth * .039f).coerceIn(12.dp, 52.dp)),
             verticalAlignment = Alignment.CenterVertically) {
             Text("●", color = Mint, fontSize = 9.sp)
-            Text(if (maxWidth >= 550.dp) "  NTSC-U   /   ${games.size} games   /   ${systemLabel(system)}"
+            Text(if (availableWidth >= 550.dp && games.isNotEmpty()) "  NTSC-U   /   ${games.size} games   /   ${systemLabel(system)}"
+                else if (availableWidth >= 550.dp) "  NTSC-U collection    /    $count systems"
                 else "  MilouCF    /    NTSC-U", Modifier.weight(1f), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, color = Color(0xFFDBDFE8), fontSize = 10.sp, lineHeight = 13.sp)
-            if (maxWidth >= 600.dp) Text("L1    Switch tabs    R1     ", color = Color(0xFFB4BBCB), fontSize = 10.sp)
+            if (availableWidth >= 600.dp) Text("L1    Switch tabs    R1     ", color = Color(0xFFB4BBCB), fontSize = 10.sp)
             listOf(NavRoutes.Sources, NavRoutes.Contact).forEach {
                 Text(it.label, Modifier.storeClick(it.label) { nav.openStore(it) }.padding(horizontal = 7.dp, vertical = 5.dp),
                     fontSize = 10.sp, lineHeight = 13.sp, color = Color.White)

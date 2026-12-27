@@ -90,30 +90,9 @@ class SourcesViewModel @Inject constructor(
     fun loadDefaultSources(context: Context) {
         viewModelScope.launch {
             if (consoleRepository.isDatabaseEmpty()) {
-                rescanStateHolder.setRescanning(true)
-                try {
-                    defaultSourcesLoader.loadDefaultSourcesToDatabase(context)
-                    var totalFiles = 0; var totalTags = 0; var processedConsoles = 0
-                    val currentManufacturers = manufacturers.first()
-                    val totalConsoles = currentManufacturers.sumOf { it.consoles.size }
-                    rescanStateHolder.setProgressMessage("Starting initial scrape of $totalConsoles consoles...")
-                    for (manufacturer in currentManufacturers) {
-                        for (console in manufacturer.consoles) {
-                            processedConsoles++
-                            rescanStateHolder.setProgressMessage(
-                                "Processing console $processedConsoles/$totalConsoles: ${console.name}")
-                            val (files, tags) = databaseScrapingService.scrapeManufacturer(
-                                Manufacturer(manufacturer.id, manufacturer.name, listOf(console)),
-                                onScrapeError = { rescanStateHolder.setErrorMessage(it) }
-                            )
-                            totalFiles += files; totalTags += tags
-                        }
-                    }
-                } finally {
-                    rescanStateHolder.setRescanning(false)
-                    rescanStateHolder.clearProgressMessage()
-                    rescanStateHolder.clearTorrentFetchProgress()
-                }
+                // The storefront loads its own system catalogs. Only fetch collection
+                // metadata when a user asks to index source listings in Sources.
+                defaultSourcesLoader.loadDefaultSourcesToDatabase(context)
             }
         }
     }

@@ -33,6 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.santiifm.milou.R
+import com.santiifm.milou.ui.components.*
+import com.santiifm.milou.ui.navigation.NavRoutes
+import com.santiifm.milou.util.FileParsingUtils
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 fun SettingsScreen(
@@ -69,23 +74,18 @@ fun SettingsScreen(
                 bottom = 80.dp
             )
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
-
-        OutlinedTextField(
-            value = uiState.downloadDirectory,
-            onValueChange = { },
-            label = { Text(stringResource(R.string.settings_download_directory)) },
-            readOnly = true,
-            trailingIcon = {
-                IconButton(onClick = { launcher.launch(null) }) {
-                    Icon(painterResource(R.drawable.ic_folder), contentDescription = "Select Directory")
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+        Text("Storage", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().background(Panel, Tile).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("ROMs folder", color = Peach, style = MaterialTheme.typography.labelLarge)
+            Text(FileParsingUtils.toUserReadablePath(uiState.downloadDirectory).ifBlank { "No folder selected" },
+                style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StoreButton("Choose folder", Mint) { launcher.launch(null) }
+                StoreButton("Console folders") { navController.openStore(NavRoutes.Sources) }
+            }
+        }
+        Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.settings_concurrent_downloads, uiState.concurrentDownloads), style = MaterialTheme.typography.titleMedium)
         
         Slider(
@@ -124,7 +124,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.settings_auto_unzip), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_auto_unzip), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Switch(
                 checked = uiState.autoUnzip,
                 onCheckedChange = { viewModel.onAutoUnzipChanged(context, it) }
@@ -138,7 +138,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.settings_separate_by_console), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_separate_by_console), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Switch(
                 checked = uiState.separateByConsole,
                 onCheckedChange = { viewModel.onSeparateByConsoleChanged(context, it) }

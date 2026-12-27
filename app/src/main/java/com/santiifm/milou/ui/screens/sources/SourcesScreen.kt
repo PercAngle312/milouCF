@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.santiifm.milou.R
+import com.santiifm.milou.ui.components.*
 import com.santiifm.milou.ui.screens.sources.components.AddConsoleDialog
 import com.santiifm.milou.ui.screens.sources.components.AddManufacturerDialog
 import com.santiifm.milou.ui.screens.sources.components.AddUrlDialog
@@ -57,6 +58,9 @@ fun SourcesScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
+            Text("Sources", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Index source files and torrent metadata for Library, or choose a folder for each system.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             SourcesHeader(
                 isRescanning = isRescanning,
                 isLandscape = isLandscape,
@@ -185,12 +189,6 @@ private fun SourcesHeader(
         horizontalArrangement = if (isLandscape) Arrangement.End else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!isLandscape) {
-            Text(
-                text = "Sources",
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -213,13 +211,7 @@ private fun SourcesHeader(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    Button(onClick = onRescan) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_retry),
-                            contentDescription = ""
-                        )
-                        Text(text = "Rescan Sources")
-                    }
+                    StoreButton("Index sources", Mint, action = onRescan)
                 }
             }
         }

@@ -7,7 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +28,8 @@ fun StoreHomeScreen(nav: NavController, vm: HomeViewModel) {
     val shelves by vm.shelves.collectAsState()
     var focusId by rememberSaveable { mutableStateOf("") }
     var focusPath by rememberSaveable { mutableStateOf("") }
-    val firstId = systems.firstOrNull().orEmpty()
+    val firstId = systems.firstOrNull { shelves[it]?.games?.isNotEmpty() == true }
+        ?: systems.firstOrNull().orEmpty()
     val primary = shelves[firstId]?.games.orEmpty()
     val focused = shelves[focusId]?.games?.firstOrNull { it.archivePath == focusPath }
     val featured = focused ?: primary.firstOrNull { bannerId(it.title) == 213610 } ?: primary.firstOrNull()
@@ -52,7 +53,7 @@ fun StoreHomeScreen(nav: NavController, vm: HomeViewModel) {
         val hero = (maxHeight * .535f).coerceIn(206.dp, 420.dp)
         val state = rememberLazyListState()
         val atTop by remember { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < 12 } }
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 40.dp)) {
+        LazyColumn(Modifier.fillMaxSize().testTag("console-list"), state = state, contentPadding = PaddingValues(bottom = 40.dp)) {
             item(key = "spotlight") {
                 Spotlight(vm, featured, id, hero, inset, { all(id) })
             }
@@ -63,7 +64,7 @@ fun StoreHomeScreen(nav: NavController, vm: HomeViewModel) {
                     Text(systemLabel(system) + "   ·   Popular picks", Modifier.padding(horizontal = inset, vertical = 5.dp),
                         fontWeight = FontWeight.Bold, fontSize = (width.value * .18f).coerceIn(13f, 21f).sp,
                         color = Color.White, maxLines = 1)
-                    LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    LazyRow(modifier = Modifier.testTag("shelf-$system"), contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         if (shelf == null) {
                             items(count) { Box(Modifier.size(width, height).background(Panel, Tile)) }
                         } else if (shelf.games.isEmpty()) {
@@ -110,7 +111,7 @@ fun StoreHomeScreen(nav: NavController, vm: HomeViewModel) {
 @Composable
 private fun Spotlight(vm: HomeViewModel, game: MinervaRom?, id: String, height: Dp, inset: Dp, browse: () -> Unit) {
     val shade = MaterialTheme.colorScheme.background
-    val small = height < 245.dp
+    val small = height < 263.dp
     val label = systemLabel(id)
     var summary by remember(id, game) { mutableStateOf<String?>(null) }
     LaunchedEffect(id, game) {
@@ -148,7 +149,7 @@ private fun Spotlight(vm: HomeViewModel, game: MinervaRom?, id: String, height: 
                     fontWeight = FontWeight.Black, letterSpacing = (-.5).sp,
                     fontSize = if (small) 19.sp else 24.sp, lineHeight = if (small) 20.sp else 25.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (app != null) key(app) {
+                if (app != null && game != null) key(app) {
                     AsyncImage("https://cdn.cloudflare.steamstatic.com/steam/apps/$app/logo.png", game.title,
                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                         alignment = Alignment.CenterStart, onSuccess = { hasLogo = true }, onError = { hasLogo = false })

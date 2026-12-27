@@ -131,7 +131,11 @@ class HomeViewModel @Inject constructor(
         _minervaLoading.value = true
         catalogJob = viewModelScope.launch {
             try {
-                _minervaResults.value = minervaArchiveService.searchEntireCatalog(id)
+                val games = minervaArchiveService.searchEntireCatalog(id)
+                _minervaResults.value = games
+                if (games.isNotEmpty() && _shelves.value[id]?.games.isNullOrEmpty()) {
+                    loadShelf(id, retry = true)
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -230,7 +234,11 @@ class HomeViewModel @Inject constructor(
                 val supported = allConsoles.filter { MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty() }
                 if (supported.none { it.id == _system.value }) {
                     val initial = supported.firstOrNull { it.id == "nintendo_gamecube" } ?: supported.firstOrNull()
-                    if (initial != null) _system.value = initial.id
+                    catalogJob?.cancel()
+                    _system.value = initial?.id.orEmpty()
+                    _minervaLoading.value = false
+                    _minervaError.value = null
+                    _minervaResults.value = emptyList()
                 }
             }
         }
@@ -347,24 +355,23 @@ class HomeViewModel @Inject constructor(
         _isLoadingMore.value = true
         val revision = sourceRevision
         try {
+            val newResults = repository.searchFilesWithTags(
+                query = _searchQuery.value,
+                consoleIds = _selectedConsoles.value,
+                tags = _activeTags.value,
+                matchAllTags = _tagFilterMode.value == FilterMode.AND,
+                sortAsc = _sortAsc.value,
+                limit = pageSize,
+                offset = _results.value.size
+            )
 
-        val newResults = repository.searchFilesWithTags(
-            query = _searchQuery.value,
-            consoleIds = _selectedConsoles.value,
-            tags = _activeTags.value,
-            matchAllTags = _tagFilterMode.value == FilterMode.AND,
-            sortAsc = _sortAsc.value,
-            limit = pageSize,
-            offset = _results.value.size
-        )
-
-        if (revision != sourceRevision) return
-        if (newResults.isEmpty()) {
-            _hasMoreResults.value = false
-        } else {
-            _results.value += newResults
-            if (newResults.size < pageSize) _hasMoreResults.value = false
-        }
+            if (revision != sourceRevision) return
+            if (newResults.isEmpty()) {
+                _hasMoreResults.value = false
+            } else {
+                _results.value += newResults
+                if (newResults.size < pageSize) _hasMoreResults.value = false
+            }
 
         } finally {
             _isLoadingMore.value = false
