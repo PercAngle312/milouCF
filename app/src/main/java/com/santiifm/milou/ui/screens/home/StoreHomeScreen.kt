@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,7 @@ fun StoreHomeScreen(
     val games by viewModel.minervaResults.collectAsState()
     val library by viewModel.results.collectAsState()
     val loading by viewModel.minervaLoading.collectAsState()
+    val catalogError by viewModel.minervaError.collectAsState()
 
     val supportedConsoles = consoles.filter {
         MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
@@ -169,6 +171,31 @@ fun StoreHomeScreen(
                 modifier = Modifier.fillMaxWidth().height(220.dp),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
+        } else if (catalogError != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        "Store catalog unavailable",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        catalogError ?: "The NTSC-U catalog could not be loaded.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
+                    Button(
+                        onClick = { viewModel.searchMinerva() },
+                        modifier = Modifier.padding(top = 10.dp)
+                    ) {
+                        Text("Try again")
+                    }
+                }
+            }
         }
 
         Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
