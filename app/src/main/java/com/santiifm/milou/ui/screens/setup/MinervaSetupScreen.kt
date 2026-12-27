@@ -1,55 +1,33 @@
 package com.santiifm.milou.ui.screens.setup
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.santiifm.milou.ui.components.*
 
 @Composable
 fun MinervaSetupScreen(viewModel: MinervaSetupViewModel) {
     val state by viewModel.progress.collectAsState()
-    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("MILOU", style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(18.dp))
-            Text("Preparing your game library", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(10.dp))
-            Text(state.current, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(22.dp))
-            if (state.error == null) {
-                LinearProgressIndicator(
-                    progress = { state.percent / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                Text("${state.percent}%", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Text("${state.loadedGames} games indexed", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(20.dp))
-                CircularProgressIndicator()
-            } else {
-                Text(state.error!!, color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = viewModel::retry) { Text("Try again") }
+    Surface(Modifier.fillMaxSize()) {
+        Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF283A48), Ink, Color(0xFF251B24))))
+            .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.widthIn(max = 500.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Brand()
+                Text("Preparing your collection", style = MaterialTheme.typography.headlineSmall)
+                Text(state.current, color = Peach)
+                LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                Text("${state.percent}%   ·   ${state.loadedGames} games loaded this session")
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StoreButton("Browse now", Mint, action = viewModel::browseNow)
+                    if (state.error != null) StoreButton("Try again", action = viewModel::retry)
+                }
             }
         }
     }

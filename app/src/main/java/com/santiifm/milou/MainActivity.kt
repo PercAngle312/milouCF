@@ -4,40 +4,19 @@ import android.os.Bundle
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.nativeKeyEvent
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavController
+import com.santiifm.milou.ui.components.*
+import com.santiifm.milou.ui.screens.home.GameDetails
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalContext
-import com.santiifm.milou.ui.components.MilouTopBar
 import com.santiifm.milou.ui.navigation.NavRoutes
 import com.santiifm.milou.ui.screens.contact.ContactScreen
 import com.santiifm.milou.ui.screens.download.DownloadScreen
@@ -54,6 +33,19 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private var changeTab: ((Int) -> Unit)? = null
+
+    override fun dispatchKeyEvent(event: AndroidKeyEvent): Boolean {
+        val direction = when (event.keyCode) {
+            AndroidKeyEvent.KEYCODE_BUTTON_L1 -> -1
+            AndroidKeyEvent.KEYCODE_BUTTON_R1 -> 1
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val change = changeTab ?: return super.dispatchKeyEvent(event)
+        if (event.action == AndroidKeyEvent.ACTION_DOWN && event.repeatCount == 0) change(direction)
+        return true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -90,46 +82,30 @@ class MainActivity : ComponentActivity() {
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentRoute = navBackStackEntry?.destination?.route ?: NavRoutes.Home.route
 
-                    Scaffold(
-                        topBar = {
-                            Column {
-                                Surface(color = MaterialTheme.colorScheme.surface) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 18.dp, vertical = 10.dp)
-                                    ) {
-                                        Text(
-                                            "MILOU",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Black,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            "GAME STORE  •  NTSC-U COLLECTION",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                StoreTopNavigation(navController, currentRoute)
-                                MilouTopBar()
-                            }
+                    DisposableEffect(navController) {
+                        changeTab = { offset ->
+                            val tabs = NavRoutes.storeTabs
+                            val index = tabs.indexOfFirst { it.route == navController.currentDestination?.route }
+                            navController.openStore(tabs[(index.coerceAtLeast(0) + offset + tabs.size) % tabs.size])
                         }
-                    ) { innerPadding ->
-                        Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                        onDispose { changeTab = null }
+                    }
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Column(Modifier.safeDrawingPadding().imePadding()) {
+                            InfoStrip(navController, homeViewModel)
+                            MilouTopBar()
+                            if (currentRoute != NavRoutes.Home.route) {
+                                StoreHeader(navController, currentRoute, homeViewModel)
+                            }
+                            GameDetails(navController, homeViewModel)
                             NavHost(
                                 navController = navController,
                                 startDestination = NavRoutes.Home.route,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.weight(1f)
                             ) {
                                 composable(NavRoutes.Home.route) { StoreHomeScreen(navController, homeViewModel) }
-                                composable(NavRoutes.Catalog.route) {
-                                    HomeScreen(navController, showMinervaCatalog = true, viewModel = homeViewModel)
-                                }
-                                composable(NavRoutes.Library.route) {
-                                    HomeScreen(navController, showMinervaCatalog = false, viewModel = homeViewModel)
-                                }
+                                composable(NavRoutes.Catalog.route) { HomeScreen(navController, true, homeViewModel) }
+                                composable(NavRoutes.Library.route) { HomeScreen(navController, false, homeViewModel) }
                                 composable(NavRoutes.Downloads.route) { DownloadScreen(navController) }
                                 composable(NavRoutes.Settings.route) { SettingsScreen(navController) }
                                 composable(NavRoutes.Sources.route) { SourcesScreen() }
@@ -137,68 +113,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun StoreTopNavigation(navController: NavController, currentRoute: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) {
-                    false
-                } else {
-                    val currentIndex = NavRoutes.storeTabs.indexOfFirst { it.route == currentRoute }
-                        .coerceAtLeast(0)
-                    val nextIndex = when (event.nativeKeyEvent.keyCode) {
-                        AndroidKeyEvent.KEYCODE_BUTTON_L1 ->
-                            (currentIndex - 1 + NavRoutes.storeTabs.size) % NavRoutes.storeTabs.size
-                        AndroidKeyEvent.KEYCODE_BUTTON_R1 ->
-                            (currentIndex + 1) % NavRoutes.storeTabs.size
-                        else -> -1
-                    }
-                    if (nextIndex >= 0) {
-                        val nextRoute = NavRoutes.storeTabs[nextIndex]
-                        navController.navigate(nextRoute.route) {
-                            popUpTo(NavRoutes.Home.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                        true
-                    } else false
-                }
-            }
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        NavRoutes.storeTabs.forEach { route ->
-            val selected = currentRoute == route.route
-            Surface(
-                modifier = Modifier.padding(horizontal = 3.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                TextButton(
-                    onClick = {
-                        navController.navigate(route.route) {
-                            popUpTo(NavRoutes.Home.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                ) {
-                    Text(
-                        route.label.uppercase(),
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        style = MaterialTheme.typography.labelMedium
-                    )
                 }
             }
         }

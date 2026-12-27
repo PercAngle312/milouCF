@@ -159,7 +159,7 @@ class DownloadService @Inject constructor(
         val finalStatus = downloadProgressTracker.downloads
             .map { list -> list.find { it.fileName == file.fileName }?.status }
             .distinctUntilChanged()
-            .first { it == DownloadStatus.COMPLETED || it == DownloadStatus.FAILED || it == DownloadStatus.STOPPED }
+            .first { it == DownloadStatus.COPYING || it == DownloadStatus.FAILED || it == DownloadStatus.STOPPED }
 
         when (finalStatus) {
             DownloadStatus.FAILED -> {

@@ -1,6 +1,13 @@
 package com.santiifm.milou.ui.screens.home
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.ensureActive
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.santiifm.milou.data.local.entity.ConsoleEntity
@@ -34,6 +41,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val repository: DownloadableFileRepository,
     private val consoleRepository: ConsoleRepository,
     private val downloadService: DownloadService,
@@ -90,8 +98,52 @@ class HomeViewModel @Inject constructor(
     private val _minervaDownloadPreparing = MutableStateFlow(false)
     val minervaDownloadPreparing: StateFlow<Boolean> = _minervaDownloadPreparing.asStateFlow()
 
-    private val _minervaHasMore = MutableStateFlow(false)
-    val minervaHasMore: StateFlow<Boolean> = _minervaHasMore.asStateFlow()
+    private val _system = MutableStateFlow("")
+    val system = _system.asStateFlow()
+    val catalogQuery = MutableStateFlow("")
+    val focusSearch = MutableStateFlow(false)
+    val transfers = downloadProgressTracker.downloads
+    private val refresh = MutableStateFlow(0)
+    fun rescan() { refresh.value++ }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val device = combine(
+        settingsRepository.downloadDirectory, settingsRepository.consoleDownloadDirectories,
+        consoles.map { list -> list.map { it.id } }.distinctUntilChanged(),
+        transfers.map { list -> list.filter { it.status == DownloadStatus.COMPLETED }.map { it.fileName } }
+            .distinctUntilChanged(), refresh
+    ) { root, overrides, ids, _, _ -> Triple(root, overrides, ids) }
+        .mapLatest { (root, overrides, ids) -> scanLibrary(context, root, overrides, ids) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DeviceLibrary())
+
+    private var catalogJob: Job? = null
+    private var synopsisJob: Job? = null
+    var detailSystem = ""
+        private set
+
+    fun selectSystem(id: String) {
+        catalogQuery.value = ""
+        if (id == _system.value && _minervaResults.value.isNotEmpty()) return
+        catalogJob?.cancel()
+        _system.value = id
+        _minervaResults.value = emptyList()
+        _minervaError.value = null
+        _minervaLoading.value = true
+        catalogJob = viewModelScope.launch {
+            try {
+                _minervaResults.value = minervaArchiveService.searchEntireCatalog(id)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _minervaError.value = error.message ?: "Unable to load games."
+            } finally {
+                if (kotlinx.coroutines.currentCoroutineContext()[Job]?.isActive == true) _minervaLoading.value = false
+            }
+        }
+    }
+
+    suspend fun preview(title: String, system: String): GameSynopsis? =
+        gameSynopsisService.lookup(title, system)
 
     private val _selectedMinervaRom = MutableStateFlow<MinervaRom?>(null)
     val selectedMinervaRom: StateFlow<MinervaRom?> = _selectedMinervaRom.asStateFlow()
@@ -105,15 +157,45 @@ class HomeViewModel @Inject constructor(
     private val _synopsisError = MutableStateFlow<String?>(null)
     val synopsisError: StateFlow<String?> = _synopsisError.asStateFlow()
 
-    fun openMinervaDetails(rom: MinervaRom) {
+    private val _shelves = MutableStateFlow<Map<String, Shelf>>(emptyMap())
+    val shelves = _shelves.asStateFlow()
+    private val fetching = mutableSetOf<String>()
+    private val slots = kotlinx.coroutines.sync.Semaphore(2)
+
+    fun loadShelf(id: String, retry: Boolean = false) {
+        if ((!retry && id in _shelves.value) || !fetching.add(id)) return
+        viewModelScope.launch {
+            try {
+                val shelf = slots.withPermit {
+                    val games = if (id == system.value && minervaResults.value.isNotEmpty()) {
+                        minervaResults.value
+                    } else minervaArchiveService.searchEntireCatalog(id)
+                    withContext(Dispatchers.Default) { Shelf(popularGames(id, games)) }
+                }
+                _shelves.update { it + (id to shelf) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _shelves.update { it + (id to Shelf(error = "Could not load games.")) }
+            } finally {
+                fetching.remove(id)
+            }
+        }
+    }
+
+    fun openMinervaDetails(rom: MinervaRom, systemId: String = system.value) {
+        synopsisJob?.cancel()
+        detailSystem = systemId
         _selectedMinervaRom.value = rom
         _gameSynopsis.value = null
         _synopsisError.value = null
         _synopsisLoading.value = true
-        viewModelScope.launch {
+        synopsisJob = viewModelScope.launch {
             try {
-                val consoleName = _consoles.value.firstOrNull { it.id in _selectedConsoles.value }?.name.orEmpty()
-                _gameSynopsis.value = gameSynopsisService.lookup(rom.title, consoleName)
+                val consoleName = _consoles.value.firstOrNull { it.id == detailSystem }?.name.orEmpty()
+                val synopsis = preview(rom.title, consoleName)
+                ensureActive()
+                _gameSynopsis.value = synopsis
                 if (_gameSynopsis.value == null) {
                     _synopsisError.value = "No online synopsis was found for this title."
                 }
@@ -122,22 +204,20 @@ class HomeViewModel @Inject constructor(
             } catch (_: Exception) {
                 _synopsisError.value = "The online synopsis service could not be reached."
             } finally {
-                _synopsisLoading.value = false
+                if (_selectedMinervaRom.value === rom) _synopsisLoading.value = false
             }
         }
     }
 
     fun closeMinervaDetails() {
+        synopsisJob?.cancel()
+        _synopsisLoading.value = false
         _selectedMinervaRom.value = null
         _gameSynopsis.value = null
         _synopsisError.value = null
     }
 
-    private var minervaOffset = 0
-    private var minervaRequestId = 0L
-    private val minervaPageSize = 100
-
-    private var currentOffset = 0
+    private var sourceRevision = 0L
     private val pageSize = 100
 
     init {
@@ -146,8 +226,11 @@ class HomeViewModel @Inject constructor(
         // initial scrape of every source to finish.
         viewModelScope.launch {
             consoleRepository.getAllConsoles().collect { allConsoles ->
-                _consoles.value = allConsoles.sortedBy {
-                    ConsoleFormatter.getConsoleDisplayName(it.id)
+                _consoles.value = allConsoles.sortedBy { ConsoleFormatter.getConsoleDisplayName(it.id) }
+                val supported = allConsoles.filter { MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty() }
+                if (supported.none { it.id == _system.value }) {
+                    val initial = supported.firstOrNull { it.id == "nintendo_gamecube" } ?: supported.firstOrNull()
+                    if (initial != null) _system.value = initial.id
                 }
             }
         }
@@ -164,8 +247,8 @@ class HomeViewModel @Inject constructor(
                     sortAsc = second.first,
                     tagMode = second.second
                 )
-            }.collect { params ->
-                currentOffset = 0
+            }.collectLatest { params ->
+                sourceRevision++
                 val initialResults = performSearch(params)
                 _results.value = initialResults
                 _hasMoreResults.value = initialResults.size >= pageSize
@@ -228,7 +311,6 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun performSearch(params: FilterParams): List<DownloadableFileWithTags> {
-        currentOffset = 0
         return repository.searchFilesWithTags(
             query = params.query,
             consoleIds = params.consoles,
@@ -241,9 +323,6 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadConsoles() {
-        val allConsoles = consoleRepository.getAllConsoles().first()
-        _consoles.value = allConsoles.sortedBy { ConsoleFormatter.getConsoleDisplayName(it.id) }
-
         val consolesWithFiles = repository.getConsolesWithFiles(
             query = _searchQuery.value.ifBlank { "*" },
             manufacturer = null
@@ -266,7 +345,8 @@ class HomeViewModel @Inject constructor(
         if (_isLoadingMore.value || !_hasMoreResults.value) return
 
         _isLoadingMore.value = true
-        currentOffset += pageSize
+        val revision = sourceRevision
+        try {
 
         val newResults = repository.searchFilesWithTags(
             query = _searchQuery.value,
@@ -275,9 +355,10 @@ class HomeViewModel @Inject constructor(
             matchAllTags = _tagFilterMode.value == FilterMode.AND,
             sortAsc = _sortAsc.value,
             limit = pageSize,
-            offset = currentOffset
+            offset = _results.value.size
         )
 
+        if (revision != sourceRevision) return
         if (newResults.isEmpty()) {
             _hasMoreResults.value = false
         } else {
@@ -285,92 +366,21 @@ class HomeViewModel @Inject constructor(
             if (newResults.size < pageSize) _hasMoreResults.value = false
         }
 
-        _isLoadingMore.value = false
-    }
-
-
-    /**
-     * Search MiNERVA for one explicitly selected console. The console name comes from
-     * Milou's configured console record and is passed as MiNERVA's exact filter value.
-     */
-    suspend fun searchMinerva(reset: Boolean = true) {
-        if (!reset && _minervaLoading.value) return
-        val requestId = ++minervaRequestId
-        val selected = _selectedConsoles.value
-        if (selected.size != 1) {
-            _minervaLoading.value = false
-            _minervaResults.value = emptyList()
-            _minervaHasMore.value = false
-            _minervaError.value = "Select exactly one system in Console filters to browse MiNERVA."
-            return
-        }
-        val console = _consoles.value.firstOrNull { it.id == selected.single() }
-        if (console == null) {
-            _minervaLoading.value = false
-            _minervaError.value = "That system is not available in Milou's console list."
-            return
-        }
-        val minervaConsoles = MinervaArchiveService.consoleFiltersFor(console.id)
-        if (minervaConsoles.isEmpty()) {
-            _minervaLoading.value = false
-            _minervaError.value = "MiNERVA does not currently have a mapped catalog for ${console.name}."
-            return
-        }
-
-        if (reset) {
-            minervaOffset = 0
-            _minervaResults.value = emptyList()
-        }
-        _minervaLoading.value = true
-        _minervaError.value = null
-        try {
-            val pageResults: List<MinervaRom>
-            val moreAvailable: Boolean
-            if (_searchQuery.value.isBlank() && reset) {
-                // Selecting a console opens its complete NTSC-U cover catalog automatically.
-                pageResults = minervaArchiveService.searchEntireCatalog(console.id)
-                moreAvailable = false
-            } else {
-                val pages = minervaConsoles.map { filterName ->
-                    minervaArchiveService.searchPage(
-                        query = _searchQuery.value,
-                        console = filterName,
-                        offset = minervaOffset,
-                        pageSize = minervaPageSize
-                    )
-                }
-                pageResults = MinervaArchiveService.deduplicateGames(pages.flatMap { it.results })
-                moreAvailable = pages.any { it.hasMore }
-            }
-            if (requestId == minervaRequestId) {
-                if (reset) _minervaResults.value = pageResults else {
-                    _minervaResults.value = MinervaArchiveService.deduplicateGames(_minervaResults.value + pageResults)
-                }
-                if (moreAvailable) minervaOffset += minervaPageSize
-                _minervaHasMore.value = moreAvailable
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            if (requestId == minervaRequestId) {
-                _minervaError.value = error.message ?: "MiNERVA search failed. Try again."
-            }
         } finally {
-            if (requestId == minervaRequestId) _minervaLoading.value = false
+            _isLoadingMore.value = false
         }
     }
 
-    suspend fun startMinervaDownload(rom: MinervaRom, context: Context): Boolean {
-        if (_minervaDownloadPreparing.value) return false
+    fun queueGame(rom: MinervaRom) {
+        val consoleId = detailSystem
+        if (_minervaDownloadPreparing.value || downloadProgressTracker.isActiveDownload(rom.fileName)) return
         _minervaDownloadPreparing.value = true
-        _minervaError.value = null
-
-        if (downloadProgressTracker.isActiveDownload(rom.fileName)) {
-            _minervaError.value = "This game is already in your Downloads list."
-            _minervaDownloadPreparing.value = false
-            return false
+        viewModelScope.launch {
+            prepareGame(rom, consoleId)
         }
+    }
 
+    private suspend fun prepareGame(rom: MinervaRom, consoleId: String) {
         // Put the item in Downloads before any storage or torrent metadata work.
         // The user can see PREPARING immediately instead of waiting on the game dialog.
         downloadProgressTracker.addDownload(
@@ -386,47 +396,47 @@ class HomeViewModel @Inject constructor(
             )
         )
 
-        return try {
-            val selected = _selectedConsoles.value
-            check(selected.size == 1) { "Select exactly one system before downloading." }
-            val consoleId = selected.single()
-            val downloadDirectory = settingsRepository.consoleDownloadDirectories.first()[consoleId]
-                ?: settingsRepository.downloadDirectory.first()
-            check(downloadDirectory.isNotEmpty() && StorageHelper.isValidUri(context, downloadDirectory)) {
-                "Set and grant access to a download folder in settings first."
+        try {
+            withContext(Dispatchers.IO) {
+                checkFolder(consoleId)
+                val file = minervaTorrentFileResolver.resolve(rom, consoleId)
+                if (file.fileName != rom.fileName) downloadProgressTracker.removeDownload(rom.fileName)
+                downloadService.startDownload(file)
             }
-
-            // MiNERVA magnets point to collections. Resolve the exact archive path
-            // before handing the file to libtorrent so sibling games are not downloaded.
-            val file = minervaTorrentFileResolver.resolve(rom, consoleId)
-            downloadService.startDownload(file)
-            true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             downloadProgressTracker.updateDownloadFailure(rom.fileName, "Download preparation was cancelled.")
             throw cancelled
         } catch (error: Exception) {
-            val message = error.message ?: "Could not prepare this MiNERVA file."
-            _minervaError.value = message
-            downloadProgressTracker.updateDownloadFailure(rom.fileName, message)
-            false
+            downloadProgressTracker.updateDownloadFailure(rom.fileName,
+                error.message ?: "Could not prepare this game.")
         } finally {
             _minervaDownloadPreparing.value = false
         }
     }
 
-    suspend fun startDownload(fileWithTags: DownloadableFileWithTags, context: Context) {
-        val downloadDirectory = settingsRepository.downloadDirectory.first()
-        if (downloadDirectory.isEmpty()) {
-            ToastUtil.showError(context, "Download directory not configured. Please set a download folder in settings.")
-            return
+    private suspend fun checkFolder(consoleId: String) {
+        val directory = settingsRepository.consoleDownloadDirectories.first()[consoleId]
+            ?: settingsRepository.downloadDirectory.first()
+        check(directory.isNotEmpty() && StorageHelper.isValidUri(context, directory)) {
+            "Choose a writable ROMs folder in Settings."
         }
+    }
 
-        if (!StorageHelper.isValidUri(context, downloadDirectory)) {
-            ToastUtil.showError(context, "Download directory is not accessible. Please check your folder permissions in settings.")
-            return
+    fun queueSource(entry: DownloadableFileWithTags) {
+        val file = entry.file
+        if (downloadProgressTracker.isActiveDownload(file.fileName)) return
+        downloadProgressTracker.addDownload(DownloadItemModel(file.name, file.fileName, 0f, 0f,
+            file.fileSize, status = DownloadStatus.PREPARING, statusMessage = "Checking storage…"))
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                checkFolder(file.consoleId)
+                downloadService.startDownload(file)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                downloadProgressTracker.updateDownloadFailure(file.fileName, error.message ?: "Unable to start download.")
+            }
         }
-
-        downloadService.startDownload(fileWithTags.file)
     }
 }
 

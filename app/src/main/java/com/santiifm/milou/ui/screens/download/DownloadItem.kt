@@ -101,7 +101,7 @@ fun DownloadItem(
                                     1 -> viewModel.deleteDownloadWithConfirmation(item.fileName, true)
                                 }
                             }
-                            DownloadStatus.COMPLETED,
+                            DownloadStatus.COMPLETED -> viewModel.deleteDownloadWithConfirmation(item.fileName, true)
                             DownloadStatus.STOPPED -> when (index) {
                                 0 -> viewModel.retryDownload(item.fileName)
                                 1 -> viewModel.deleteDownloadWithConfirmation(item.fileName, true)
@@ -167,7 +167,7 @@ fun DownloadItem(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (item.progress <= 0f && item.downloadSpeed <= 0f) "Connecting to torrent peers…"
+                    text = if (item.progress <= 0f && item.downloadSpeed <= 0f) "Connecting…"
                         else stringResource(R.string.download_speed, item.downloadSpeed),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -186,6 +186,8 @@ fun DownloadItem(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp)
             )
+        } else if (item.status == DownloadStatus.STOPPED) {
+            Text("Stopped", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (item.status == DownloadStatus.COMPLETED) {
             Spacer(modifier = Modifier.width(8.dp))
             

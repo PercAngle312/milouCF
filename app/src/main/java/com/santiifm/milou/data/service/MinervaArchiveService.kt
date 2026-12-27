@@ -6,6 +6,8 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -79,7 +81,8 @@ class MinervaArchiveService @Inject constructor(
                     .filter { it.isNtscU && !it.isExcludedRelease }
                     .take(pageSize)
                     .toList(),
-                hasMore = rawRows.size >= PAGE_SIZE
+                hasMore = rawRows.size >= PAGE_SIZE,
+                pageKey = rawRows.joinToString("\n") { it.archivePath }
             )
         } catch (error: Exception) {
             Log.w(TAG, "MiNERVA search failed", error)
@@ -101,22 +104,27 @@ class MinervaArchiveService @Inject constructor(
             if (!cachedJson.isNullOrBlank()) {
                 val type = object : TypeToken<List<MinervaRom>>() {}.type
                 runCatching { gson.fromJson<List<MinervaRom>>(cachedJson, type) }
-                    .getOrNull()?.let { return@withContext it }
+                    .getOrNull()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                        return@withContext deduplicateGames(cached.filter { it.isNtscU && !it.isExcludedRelease })
+                    }
             }
             val aliases = consoleFiltersFor(consoleId)
             require(aliases.isNotEmpty()) { "MiNERVA does not support this console yet." }
             val merged = linkedMapOf<String, MinervaRom>()
             for (alias in aliases) {
                 var offset = 0
+                val seenPages = hashSetOf<String>()
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val page = searchPage(console = alias, offset = offset, pageSize = PAGE_SIZE)
                     page.results.forEach { merged.putIfAbsent(it.archivePath, it) }
                     if (!page.hasMore) break
+                    check(seenPages.add(page.pageKey)) { "The catalog repeated a page. Please retry later." }
                     offset += PAGE_SIZE
                 }
             }
             deduplicateGames(merged.values).also { games ->
-                cachePrefs.edit().putString(cacheKey, gson.toJson(games)).commit()
+                if (games.isNotEmpty()) cachePrefs.edit().putString(cacheKey, gson.toJson(games)).commit()
             }
         }
 
@@ -129,9 +137,12 @@ class MinervaArchiveService @Inject constructor(
          * (for example, alternate collection folders or revision-labelled copies).
          * Keep one representative per normalized game title for a clean catalog.
          */
+        private val edition = Regex("""\s*\((?:Rev(?:ision)?\s*[0-9A-Z]+|v\d+(?:\.\d+)*)\)""", RegexOption.IGNORE_CASE)
+
         fun deduplicateGames(roms: Iterable<MinervaRom>): List<MinervaRom> {
             fun key(rom: MinervaRom): String =
                 rom.fileName
+                    .replace(edition, "")
                     .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
                     .replace(Regex("""\s*\((?:USA|US)(?:[^)]*)\)""", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("""\s*\[[^]]*]"""), "")
@@ -140,9 +151,9 @@ class MinervaArchiveService @Inject constructor(
             fun preference(rom: MinervaRom): Int {
                 val name = rom.fileName.lowercase()
                 return when {
+                    edition.containsMatchIn(name) -> 3
                     " (usa)." in name || "(usa)" in name -> 0
                     "(us)" in name -> 1
-                    Regex("""\b(rev(ision)?|v[0-9]+)""").containsMatchIn(name) -> 3
                     else -> 2
                 }
             }
@@ -235,7 +246,7 @@ class MinervaArchiveService @Inject constructor(
     }
 }
 
-data class MinervaSearchPage(val results: List<MinervaRom>, val hasMore: Boolean)
+data class MinervaSearchPage(val results: List<MinervaRom>, val hasMore: Boolean, val pageKey: String = "")
 
 data class MinervaRom(
     val id: String,
@@ -247,25 +258,16 @@ data class MinervaRom(
     val magnet: String,
     val torrentId: String
 ) {
-    val isNtscU: Boolean
-        get() {
-            val name = fileName.uppercase()
-            return Regex("\\((USA|US)(?:[, )])").containsMatchIn(name)
-        }
+    val isNtscU: Boolean get() = usRegion.containsMatchIn(fileName)
+    val isExcludedRelease: Boolean get() = excluded.containsMatchIn(fileName)
 
-    val isExcludedRelease: Boolean
-        get() {
-            val name = fileName.lowercase()
-            val blockedPatterns = listOf(
-                "hacks?", "protos?", "prototypes?", "betas?", "demos?",
-                "translations?", "translated", "pirated?", "unlicensed",
-                "homebrew", "samples?", "unofficial"
-            )
-            return blockedPatterns.any { pattern ->
-                Regex("(?:^|[\\s._(-])(?:$pattern)(?:$|[\\s._)-])", RegexOption.IGNORE_CASE)
-                    .containsMatchIn(name)
-            }
-        }
+    private companion object {
+        val usRegion = Regex("""\((USA|US)(?:[, )])""", RegexOption.IGNORE_CASE)
+        val excluded = Regex(
+            """(?:^|[\s._(\[-])(?:hacks?|protos?|prototypes?|betas?|demos?|translations?|translated|pirated?|unlicensed|homebrew|samples?|unofficial|preview|alpha\s*\d+|unl)(?:$|[\s._)\]-])""",
+            RegexOption.IGNORE_CASE
+        )
+    }
 }
 
 class MinervaApiException(message: String) : Exception(message)

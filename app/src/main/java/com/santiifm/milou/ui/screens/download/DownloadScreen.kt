@@ -1,6 +1,8 @@
 package com.santiifm.milou.ui.screens.download
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,10 +41,12 @@ fun DownloadScreen(
     val downloads by viewModel.downloads.collectAsState()
     var selectedFilter by remember { mutableStateOf("All") }
     val activeCount = downloads.count { it.status in setOf(DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.COPYING, DownloadStatus.UNZIPPING) }
-    val finishedCount = downloads.size - activeCount
+    val finishedCount = downloads.count { it.status == DownloadStatus.COMPLETED }
+    val issues = downloads.size - activeCount - finishedCount
     val visibleDownloads = when (selectedFilter) {
         "Active" -> downloads.filter { it.status in setOf(DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.COPYING, DownloadStatus.UNZIPPING) }
-        "Finished" -> downloads.filter { it.status !in setOf(DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.COPYING, DownloadStatus.UNZIPPING) }
+        "Finished" -> downloads.filter { it.status == DownloadStatus.COMPLETED }
+        "Issues" -> downloads.filter { it.status == DownloadStatus.FAILED || it.status == DownloadStatus.STOPPED }
         else -> downloads
     }
     val showDeleteConfirmation by viewModel.showDeleteConfirmation.collectAsState()
@@ -73,12 +77,12 @@ fun DownloadScreen(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "Active", "Finished").forEach { filter ->
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            mapOf("All" to downloads.size, "Active" to activeCount, "Finished" to finishedCount, "Issues" to issues).forEach { (filter, count) ->
                 FilterChip(
                     selected = selectedFilter == filter,
                     onClick = { selectedFilter = filter },
-                    label = { Text(filter) }
+                    label = { Text("$filter  $count") }
                 )
             }
         }

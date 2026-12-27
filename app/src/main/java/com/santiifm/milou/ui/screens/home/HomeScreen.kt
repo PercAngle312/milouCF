@@ -1,261 +1,151 @@
 package com.santiifm.milou.ui.screens.home
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Job
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
-import com.santiifm.milou.R
+import com.santiifm.milou.data.model.DownloadableFileWithTags
+import com.santiifm.milou.ui.components.*
 import com.santiifm.milou.ui.navigation.NavRoutes
-import com.santiifm.milou.ui.screens.home.components.RomList
-import com.santiifm.milou.ui.screens.home.components.CoverArtImage
-import com.santiifm.milou.ui.screens.home.components.MinervaRomList
-import com.santiifm.milou.ui.screens.home.components.MinervaConsoleFilterButton
-import com.santiifm.milou.ui.screens.home.components.SearchSection
+import com.santiifm.milou.ui.screens.home.components.*
 import kotlinx.coroutines.launch
-import com.santiifm.milou.data.service.MinervaArchiveService
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
-    navController: NavController,
-    showMinervaCatalog: Boolean = true,
-    viewModel: HomeViewModel = hiltViewModel()
-) {
-    val results by viewModel.results.collectAsState()
-    val hasMoreResults by viewModel.hasMoreResults.collectAsState()
-    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
-    val selectedConsoles by viewModel.selectedConsoles.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val consoles by viewModel.consoles.collectAsState()
-    val minervaResults by viewModel.minervaResults.collectAsState()
-    val minervaLoading by viewModel.minervaLoading.collectAsState()
-    val minervaError by viewModel.minervaError.collectAsState()
-    val minervaDownloadPreparing by viewModel.minervaDownloadPreparing.collectAsState()
-    val minervaHasMore by viewModel.minervaHasMore.collectAsState()
-    val selectedMinervaRom by viewModel.selectedMinervaRom.collectAsState()
-    val gameSynopsis by viewModel.gameSynopsis.collectAsState()
-    val synopsisLoading by viewModel.synopsisLoading.collectAsState()
-    val synopsisError by viewModel.synopsisError.collectAsState()
-    var initialConsoleChosen by remember { mutableStateOf(false) }
-    var libraryViewMode by remember { mutableStateOf("Covers") }
-
-    LaunchedEffect(consoles, showMinervaCatalog) {
-        if (showMinervaCatalog && !initialConsoleChosen && selectedConsoles.isEmpty() && consoles.isNotEmpty()) {
-            val initialConsole = consoles.firstOrNull {
-                it.id == "nintendo_gamecube" &&
-                    MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
-            } ?: consoles.firstOrNull {
-                MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
-            }
-            if (initialConsole != null) {
-                initialConsoleChosen = true
-                viewModel.toggleConsoleFilter(initialConsole.id)
-            }
-        }
+fun HomeScreen(nav: NavController, showMinervaCatalog: Boolean, viewModel: HomeViewModel) {
+    Column(Modifier.fillMaxSize()) {
+        if (showMinervaCatalog) MinervaRomList(viewModel) else Library(nav, viewModel)
     }
+}
 
-    LaunchedEffect(showMinervaCatalog, searchQuery, selectedConsoles, consoles) {
-        if (showMinervaCatalog) viewModel.searchMinerva()
-    }
+@Composable
+private fun Library(nav: NavController, vm: HomeViewModel) {
+    var sources by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selected by remember { mutableStateOf<GameTile?>(null) }
+    var source by remember { mutableStateOf<DownloadableFileWithTags?>(null) }
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val snackbarJob = remember { mutableStateOf<Job?>(null) }
-    val context = LocalContext.current
-
-    val getConsoleName = remember {
-        { consoleId: String ->
-            viewModel.getConsoleName(consoleId)
-        }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StoreButton("On device", selected = !sources) { sources = false }
+        StoreButton("Source listings", selected = sources) { sources = true }
+        if (!sources) StoreButton("Refresh") { vm.rescan() }
+        else StoreButton("Manage") { nav.openStore(NavRoutes.Sources) }
     }
-
-    Scaffold(
-        snackbarHost = {
-            SnackbarHost(
-                snackbarHostState,
-                modifier = Modifier.padding(bottom = 70.dp)
-            )
-        },
-        contentWindowInsets = WindowInsets(0)
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            Image(
-                painter = painterResource(R.drawable.milou),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(200.dp)
-                    .align(Alignment.Center),
-                colorFilter = ColorFilter.tint(
-                    Color.Gray.copy(alpha = 0.1f)
-                )
-            )
-
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Text(
-                    if (showMinervaCatalog) "BROWSE CATALOG" else "YOUR LIBRARY",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-                SearchSection(viewModel = viewModel, modifier = Modifier)
-
-                if (showMinervaCatalog) {
-                    MinervaConsoleFilterButton(
-                        consoles = consoles,
-                        selectedConsoleId = consoles.firstOrNull { it.id in selectedConsoles }?.id,
-                        onSelectConsole = { consoleId ->
-                            viewModel.clearConsoleFilters()
-                            viewModel.toggleConsoleFilter(consoleId)
-                        },
-                        onClearSelection = { viewModel.clearConsoleFilters() }
-                    )
-                }
-
-                if (showMinervaCatalog) {
-                    val selectedConsole = consoles.firstOrNull { it.id in selectedConsoles }
-                    MinervaRomList(
-                        roms = minervaResults,
-                        consoleId = selectedConsole?.id.orEmpty(),
-                        consoleName = selectedConsole?.name ?: "Select one system",
-                        installedNames = results.map { it.file.name }.toSet(),
-                        loading = minervaLoading,
-                        error = minervaError,
-                        hasMore = minervaHasMore,
-                        onRomClick = { rom ->
-                            if (selectedConsole != null) viewModel.openMinervaDetails(rom)
-                        },
-                        onLoadMore = { scope.launch { viewModel.searchMinerva(reset = false) } }
-                    )
-                } else {
-                RomList(
-                    library = results,
-                    getConsoleName = getConsoleName,
-                    viewMode = libraryViewMode,
-                    onViewModeChange = { libraryViewMode = it },
-                    onFileClick = { fileWithTags ->
-                        scope.launch { viewModel.startDownload(fileWithTags, context) }
-                        snackbarJob.value?.cancel()
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarJob.value = scope.launch {
-                            snackbarHostState.showSnackbar(
-                                message = "Download of \"${fileWithTags.file.name}\" has been started",
-                                duration = androidx.compose.material3.SnackbarDuration.Short
-                            )
-                        }
-                    },
-                    hasMoreResults = hasMoreResults,
-                    isLoadingMore = isLoadingMore,
-                    onLoadMore = {
-                        scope.launch {
-                            viewModel.loadMore()
+    if (sources) {
+        val results by vm.results.collectAsState()
+        val hasMore by vm.hasMoreResults.collectAsState()
+        val loading by vm.isLoadingMore.collectAsState()
+        SearchSection(vm)
+        val entries = remember(results) {
+            results.distinctBy { it.file.id }.map { item ->
+                val file = item.file
+                GameTile(file.id.toString(), file.consoleId, file.name, file.fileName) { source = item }
+            }
+        }
+        RomList(entries, entries.firstOrNull()?.id.orEmpty(), hasMore, loading) { scope.launch { vm.loadMore() } }
+    } else {
+        val device by vm.device.collectAsState()
+        LaunchedEffect(Unit) { vm.rescan() }
+        if (device.games.isEmpty()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                Text("On device", style = MaterialTheme.typography.headlineSmall)
+                Text(device.warning ?: "No games found in the selected ROMs folder or its console folders.")
+                StoreButton("Folder settings", Mint) { nav.openStore(NavRoutes.Settings) }
+            }
+        } else {
+            device.warning?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = Peach) }
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                singleLine = true, placeholder = { Text("Search by game or system") })
+            val entries = remember(query, device) {
+                device.games.filter { it.file.contains(query, true) || systemLabel(it.system).contains(query, true) }
+                    .map { game ->
+                        val title = game.file.substringBeforeLast('.').substringBefore(" (")
+                        GameTile(game.uri.toString(), game.system, title, game.file, true) {
+                            selected = GameTile(game.uri.toString(), game.system, title, game.file, true) {}
                         }
                     }
-                )
-                }
             }
-            if (selectedMinervaRom != null) {
-                val rom = selectedMinervaRom!!
-                AlertDialog(
-                    onDismissRequest = { viewModel.closeMinervaDetails() },
-                    title = { Text(rom.title) },
-                    text = {
-                        Column {
-                            CoverArtImage(
-                                consoleId = consoles.firstOrNull { it.id in selectedConsoles }?.id.orEmpty(),
-                                gameName = rom.fileName,
-                                height = 180
-                            )
-                            Text("NTSC-U", modifier = Modifier.padding(vertical = 6.dp))
-                            if (synopsisLoading) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                                    Text("Looking up online synopsis…", modifier = Modifier.padding(start = 8.dp))
-                                }
-                            } else if (gameSynopsis != null) {
-                                Text(gameSynopsis!!.description, style = MaterialTheme.typography.bodyMedium)
-                                Text("Source: Wikipedia", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 8.dp))
-                            } else if (synopsisError != null) {
-                                Text(synopsisError!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (minervaDownloadPreparing) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-                                Text(
-                                    "Fetching the collection torrent metadata. This can take a little while…",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else if (minervaError != null) {
-                                Text(minervaError!!, color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(top = 8.dp))
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            enabled = !minervaDownloadPreparing,
-                            onClick = {
-                                // Leave the details dialog immediately. The PREPARING row is
-                                // inserted before the potentially slow torrent metadata lookup.
-                                viewModel.closeMinervaDetails()
-                                navController.navigate(NavRoutes.Downloads.route) {
-                                    launchSingleTop = true
-                                }
-                                scope.launch {
-                                    viewModel.startMinervaDownload(rom, context)
-                                }
-                            }
-                        ) {
-                            if (minervaDownloadPreparing) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Text("Preparing…", modifier = Modifier.padding(start = 8.dp))
-                                }
-                            } else Text("Download")
-                        }
-                    },
-                    dismissButton = { TextButton(onClick = { viewModel.closeMinervaDetails() }) { Text("Close") } }
-                )
+            RomList(entries, query)
+        }
+    }
+    val local = selected
+    val remote = source
+    if (local != null || remote != null) {
+        val file = remote?.file
+        val system = local?.system ?: file!!.consoleId
+        val title = local?.title ?: file!!.name
+        val name = local?.file ?: file!!.fileName
+        var summary by remember(name) { mutableStateOf<String?>(null) }
+        LaunchedEffect(name) {
+            try { summary = vm.preview(title, systemLabel(system))?.description }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { /* File details are available offline. */ }
+        }
+        fun close() { selected = null; source = null }
+        DetailPanel(title, system, name, summary ?: name, ::close) {
+            if (remote != null) StoreButton("Download", Mint) {
+                vm.queueSource(remote)
+                close()
+                nav.openStore(NavRoutes.Downloads)
+            }
+        }
+    }
+}
+
+@Composable
+fun GameDetails(nav: NavController, vm: HomeViewModel) {
+    val selected by vm.selectedMinervaRom.collectAsState()
+    val game = selected ?: return
+    val summary by vm.gameSynopsis.collectAsState()
+    val error by vm.synopsisError.collectAsState()
+    val preparing by vm.minervaDownloadPreparing.collectAsState()
+    val downloads by vm.transfers.collectAsState()
+    val active = downloads.any { it.fileName == game.fileName && it.status.name in
+        setOf("PREPARING", "DOWNLOADING", "UNZIPPING", "COPYING") }
+    DetailPanel(game.title, vm.detailSystem, game.fileName,
+        summary?.let { it.description + "\n\nWikipedia  ·  " + it.title } ?: error ?: "Loading synopsis…",
+        vm::closeMinervaDetails) {
+        if (preparing && !active) Text("Preparing another game…", color = Peach, fontSize = 12.sp)
+        else StoreButton(if (active) "View download" else "Download", Mint) {
+            if (!active) vm.queueGame(game)
+            vm.closeMinervaDetails()
+            nav.openStore(NavRoutes.Downloads)
+        }
+    }
+}
+
+@Composable
+private fun DetailPanel(title: String, system: String, name: String, synopsis: String,
+                        close: () -> Unit, action: @Composable RowScope.() -> Unit) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxWidth(.9f).widthIn(max = 840.dp).fillMaxHeight(.86f), shape = Tile, color = Ink) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (LocalConfiguration.current.screenWidthDp > 510) {
+                    CoverArtImage(system, name, Modifier.fillMaxHeight().weight(.34f).clip(Tile), fit = true)
+                }
+                Column(Modifier.weight(.66f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(if (system.isBlank()) "On device" else systemLabel(system), color = Peach, fontWeight = FontWeight.Bold)
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text(synopsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        action()
+                        StoreButton("Close", action = close)
+                    }
+                }
             }
         }
     }

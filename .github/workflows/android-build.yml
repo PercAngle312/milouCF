@@ -29,15 +29,42 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build and test APK
+      - name: Test and assemble release
         env:
-          MILOU_VERSION_CODE: 8
-          MILOU_VERSION_NAME: 1.0.8
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+          MILOU_VERSION_CODE: 9
+          MILOU_VERSION_NAME: 1.0.9
+        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
 
-      - name: Upload APK
+      - name: Verify and sign the APK
+        if: github.ref == 'refs/heads/feature/cover-art-browser'
+        env:
+          KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MILOU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MILOU_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE" && test -n "$KEY_ALIAS" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD" || {
+            echo "::error::Missing release signing settings"
+            exit 1
+          }
+          key="$(mktemp "$RUNNER_TEMP/milou-XXXXXX.p12")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$key"
+          unset KEYSTORE
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out MilouCF-1.0.9.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --verbose MilouCF-1.0.9.apk
+          sha256sum MilouCF-1.0.9.apk
+
+      - name: Upload verified APK
+        if: github.ref == 'refs/heads/feature/cover-art-browser'
         uses: actions/upload-artifact@v4
         with:
-          name: Milou-Game-Store-1.0.8-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: MilouCF-1.0.9-signed
+          path: MilouCF-1.0.9.apk
           if-no-files-found: error

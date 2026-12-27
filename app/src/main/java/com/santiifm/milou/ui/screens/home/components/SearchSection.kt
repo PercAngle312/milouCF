@@ -40,7 +40,7 @@ fun SearchSection(
     viewModel: HomeViewModel,
     modifier: Modifier = Modifier
 ) {
-    var query by remember { mutableStateOf("") }
+    val query by viewModel.searchQuery.collectAsState()
     var showTagFilter by remember { mutableStateOf(false) }
     var showConsoleFilter by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
@@ -79,7 +79,6 @@ fun SearchSection(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { 
-                        query = it
                         viewModel.setSearch(it)
                     },
                     label = { Text(stringResource(R.string.search_library)) },
@@ -141,7 +140,6 @@ fun SearchSection(
                     ClearFiltersButton(
                         onClick = {
                             viewModel.clearAllFilters()
-                            query = ""
                         }
                     )
                 }
@@ -199,7 +197,6 @@ fun SearchSection(
             },
             onClearAllFilters = {
                 viewModel.clearAllFilters()
-                query = ""
             },
             onGoBack = {
                 showLandscapeFilterOverlay = false

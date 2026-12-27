@@ -89,6 +89,7 @@ class DownloadProgressTracker @Inject constructor() {
                 if (item.fileName == fileName) {
                     item.copy(
                         status = DownloadStatus.DOWNLOADING,
+                        statusMessage = null,
                         progress = 0f,
                         downloadSpeed = 0f,
                         downloadedBytes = 0L

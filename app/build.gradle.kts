@@ -15,8 +15,8 @@ android {
         applicationId = "com.santiifm.milou"
         minSdk = 29
         targetSdk = 36
-        versionCode = System.getenv("MILOU_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("MILOU_VERSION_NAME") ?: "1.0.5"
+        versionCode = System.getenv("MILOU_VERSION_CODE")?.toIntOrNull() ?: 9
+        versionName = System.getenv("MILOU_VERSION_NAME") ?: "1.0.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -44,7 +44,7 @@ fun DownloadItemModel.getStatusAssets(): StatusAssets = when (status) {
     DownloadStatus.DOWNLOADING -> StatusAssets(R.drawable.ic_arrow_down, intArrayOf(R.drawable.ic_stop))
     DownloadStatus.COPYING -> StatusAssets(R.drawable.ic_folder, intArrayOf())
     DownloadStatus.UNZIPPING -> StatusAssets(R.drawable.ic_extract, intArrayOf(R.drawable.ic_stop))
-    DownloadStatus.COMPLETED -> StatusAssets(R.drawable.ic_arrow_up, intArrayOf(R.drawable.ic_retry, R.drawable.ic_trash))
+    DownloadStatus.COMPLETED -> StatusAssets(R.drawable.ic_arrow_up, intArrayOf(R.drawable.ic_trash))
     DownloadStatus.FAILED -> StatusAssets(
         R.drawable.ic_error,
         if (statusMessage != null) intArrayOf(R.drawable.ic_trash)

@@ -1,370 +1,167 @@
 package com.santiifm.milou.ui.screens.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
 import androidx.navigation.NavController
-import com.santiifm.milou.data.service.MinervaArchiveService
+import coil.compose.AsyncImage
+import com.santiifm.milou.data.service.MinervaRom
+import com.santiifm.milou.ui.components.*
 import com.santiifm.milou.ui.navigation.NavRoutes
 import com.santiifm.milou.ui.screens.home.components.CoverArtImage
-import com.santiifm.milou.util.ConsoleFormatter
+import kotlinx.coroutines.delay
 
 @Composable
-fun StoreHomeScreen(
-    navController: NavController,
-    viewModel: HomeViewModel = hiltViewModel()
-) {
-    val consoles by viewModel.consoles.collectAsState()
-    val selectedConsoles by viewModel.selectedConsoles.collectAsState()
-    val games by viewModel.minervaResults.collectAsState()
-    val library by viewModel.results.collectAsState()
-    val loading by viewModel.minervaLoading.collectAsState()
-    val catalogError by viewModel.minervaError.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-
-    val supportedConsoles = consoles.filter {
-        MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
+fun StoreHomeScreen(nav: NavController, vm: HomeViewModel) {
+    val consoles by vm.consoles.collectAsState()
+    val systems = remember(consoles) { systemOrder.filter { id -> consoles.any { it.id == id } } }
+    val shelves by vm.shelves.collectAsState()
+    var focusId by rememberSaveable { mutableStateOf("") }
+    var focusPath by rememberSaveable { mutableStateOf("") }
+    val firstId = systems.firstOrNull().orEmpty()
+    val primary = shelves[firstId]?.games.orEmpty()
+    val focused = shelves[focusId]?.games?.firstOrNull { it.archivePath == focusPath }
+    val featured = focused ?: primary.firstOrNull { bannerId(it.title) == 213610 } ?: primary.firstOrNull()
+    val id = if (focused != null) focusId else firstId
+    fun all(system: String) {
+        if (system.isNotBlank()) vm.selectSystem(system)
+        nav.openStore(NavRoutes.Catalog)
     }
 
-    LaunchedEffect(consoles) {
-        if (selectedConsoles.isEmpty() && supportedConsoles.isNotEmpty()) {
-            val preferred = supportedConsoles.firstOrNull { it.id == "nintendo_gamecube" }
-                ?: supportedConsoles.first()
-            viewModel.toggleConsoleFilter(preferred.id)
-            viewModel.searchMinerva()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val inset = (maxWidth * .039f).coerceIn(12.dp, 52.dp)
+        val gap = (maxWidth * .009f).coerceIn(6.dp, 14.dp)
+        val count = when {
+            maxWidth < 480.dp -> 5
+            maxWidth < 590.dp -> 7
+            maxWidth < maxHeight * 1.48f -> 8
+            else -> 10
         }
-    }
-
-    val selectedConsole = consoles.firstOrNull { it.id in selectedConsoles }
-    val selectedConsoleId = selectedConsole?.id.orEmpty()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 28.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text(
-                "WELCOME BACK",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Your game store",
-                color = MaterialTheme.colorScheme.onBackground,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                "Discover cover art and browse the NTSC-U collection.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { navController.navigate(NavRoutes.Catalog.route) },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Browse all games")
-                }
-                TextButton(onClick = { navController.navigate(NavRoutes.Library.route) }) {
-                    Text("My library  (${library.size})")
-                }
+        val width = ((maxWidth - inset * 2 - gap * (count - 1)) / count).coerceIn(54.dp, 148.dp)
+        val height = width * 1.5f
+        val hero = (maxHeight * .535f).coerceIn(206.dp, 420.dp)
+        val state = rememberLazyListState()
+        val atTop by remember { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < 12 } }
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 40.dp)) {
+            item(key = "spotlight") {
+                Spotlight(vm, featured, id, hero, inset, { all(id) })
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = viewModel::setSearch,
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text("Search NTSC-U games") },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { viewModel.searchMinerva() })
-                )
-                Button(
-                    onClick = {
-                        viewModel.searchMinerva()
-                        navController.navigate(NavRoutes.Catalog.route)
-                    },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Search")
-                }
-            }
-        }
-
-        if (games.isNotEmpty()) {
-            val featured = games.first()
-            Card(
-                onClick = {
-                    viewModel.openMinervaDetails(featured)
-                    navController.navigate(NavRoutes.Catalog.route)
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(270.dp).clip(RoundedCornerShape(22.dp))
-                ) {
-                    CoverArtImage(consoleId = selectedConsoleId, gameName = featured.fileName, height = 270)
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.25f),
-                                    Color.Black.copy(alpha = 0.94f)
-                                )
-                            )
-                        )
-                    )
-                    Column(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(18.dp)
-                    ) {
-                        Text(
-                            "FEATURED FROM THE COLLECTION",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            featured.title,
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 5.dp)
-                        )
-                        Text(
-                            "OPEN CATALOG  ›",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                }
-            }
-        } else if (loading) {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(220.dp),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-        } else if (catalogError != null) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        "Store catalog unavailable",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        catalogError ?: "The NTSC-U catalog could not be loaded.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 5.dp)
-                    )
-                    Button(
-                        onClick = { viewModel.searchMinerva() },
-                        modifier = Modifier.padding(top = 10.dp)
-                    ) {
-                        Text("Try again")
-                    }
-                }
-            }
-        }
-
-        Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
-            Text(
-                "BROWSE BY SYSTEM",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(supportedConsoles, key = { it.id }) { console ->
-                    Card(
-                        onClick = {
-                            viewModel.clearConsoleFilters()
-                            viewModel.toggleConsoleFilter(console.id)
-                            navController.navigate(NavRoutes.Catalog.route)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                            Text(
-                                ConsoleFormatter.getConsoleDisplayName(console.id),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "NTSC-U GAMES",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(top = 3.dp)
-                            )
+            items(systems, key = { it }) { system ->
+                val shelf = shelves[system]
+                LaunchedEffect(system) { vm.loadShelf(system) }
+                Column(Modifier.fillMaxWidth().padding(bottom = gap)) {
+                    Text(systemLabel(system) + "   ·   Popular picks", Modifier.padding(horizontal = inset, vertical = 5.dp),
+                        fontWeight = FontWeight.Bold, fontSize = (width.value * .18f).coerceIn(13f, 21f).sp,
+                        color = Color.White, maxLines = 1)
+                    LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        if (shelf == null) {
+                            items(count) { Box(Modifier.size(width, height).background(Panel, Tile)) }
+                        } else if (shelf.games.isEmpty()) {
+                            item {
+                                Column(Modifier.heightIn(min = height), verticalArrangement = Arrangement.Center) {
+                                    Text(shelf.error ?: "No matching games", style = MaterialTheme.typography.bodySmall)
+                                    StoreButton("Retry") { vm.loadShelf(system, retry = true) }
+                                }
+                            }
+                        } else {
+                            items(shelf.games, key = { it.archivePath }) { game ->
+                                val isFeatured = id == system && featured?.archivePath == game.archivePath
+                                Box(Modifier.size(width, height).storeClick(game.title, isFeatured, onFocus = {
+                                    focusId = system
+                                    focusPath = game.archivePath
+                                }) { vm.openMinervaDetails(game, system) }) {
+                                    CoverArtImage(system, game.fileName, Modifier.fillMaxSize())
+                                }
+                            }
                         }
-                    }
-                }
-            }
-        }
-
-        if (library.isNotEmpty()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            "YOUR LIBRARY",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "${library.size} games on this device",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { navController.navigate(NavRoutes.Library.route) }) {
-                        Text("SEE ALL")
-                    }
-                }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(library.take(10), key = { it.file.id }) { localGame ->
-                        Card(
-                            onClick = { navController.navigate(NavRoutes.Library.route) },
-                            modifier = Modifier.width(150.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            )
-                        ) {
-                            Column {
-                                CoverArtImage(
-                                    consoleId = localGame.file.consoleId,
-                                    gameName = localGame.file.name,
-                                    height = 174
-                                )
-                                Text(
-                                    localGame.file.name.substringBeforeLast("."),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(10.dp)
-                                )
+                        item(key = "all-$system") {
+                            Column(Modifier.size(width, height).storeClick("View all ${systemLabel(system)} games") { all(system) }
+                                .background(Brush.verticalGradient(listOf(Color(0xFF243848), Ink))),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text("→", color = Mint, fontSize = 23.sp)
+                                Text("View all", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
                     }
                 }
             }
-        }
-
-        if (games.isNotEmpty()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
-                Text(
-                    "EXPLORE THE COLLECTION",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
-                )
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(games.take(10), key = { it.id.ifBlank { it.archivePath } }) { game ->
-                        Card(
-                            onClick = {
-                                viewModel.openMinervaDetails(game)
-                                navController.navigate(NavRoutes.Catalog.route)
-                            },
-                            modifier = Modifier.width(170.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                        ) {
-                            Column {
-                                CoverArtImage(
-                                    consoleId = selectedConsoleId,
-                                    gameName = game.fileName,
-                                    height = 170
-                                )
-                                Text(
-                                    game.title,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(10.dp)
-                                )
-                            }
-                        }
-                    }
+            if (systems.isEmpty()) item {
+                Box(Modifier.padding(horizontal = inset)) {
+                    StoreButton("Manage sources", Mint) { nav.openStore(NavRoutes.Sources) }
                 }
+            }
+        }
+        Box(Modifier.fillMaxWidth().background(if (atTop) Color.Transparent else Ink)) {
+            StoreHeader(nav, NavRoutes.Home.route, vm)
+        }
+    }
+}
+
+@Composable
+private fun Spotlight(vm: HomeViewModel, game: MinervaRom?, id: String, height: Dp, inset: Dp, browse: () -> Unit) {
+    val shade = MaterialTheme.colorScheme.background
+    val small = height < 245.dp
+    val label = systemLabel(id)
+    var summary by remember(id, game) { mutableStateOf<String?>(null) }
+    LaunchedEffect(id, game) {
+        if (game != null) {
+            delay(450)
+            try {
+                summary = vm.preview(game.title, label)?.description
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { /* Still show the catalog metadata offline. */ }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = height)
+        .background(Brush.horizontalGradient(listOf(Color(0xFF422F2B), Color(0xFF495267))))) {
+        if (game != null) {
+            Box(Modifier.matchParentSize()) {
+                CoverArtImage(id, game.fileName, Modifier.fillMaxSize(), bannerTitle = game.title)
+            }
+        }
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+            0f to Color(0xF22C2020), .36f to Color(0xBA241D20), .78f to Color.Transparent))
+            .background(Brush.verticalGradient(0f to Color(0x770C1018), .34f to Color.Transparent,
+                .72f to Color(0x260C1018), 1f to shade)))
+        val narrow = maxWidth < 510.dp
+        val contentWidth = maxWidth * (if (narrow) .95f else .53f)
+        Column(Modifier.align(Alignment.CenterStart).width(contentWidth).padding(start = inset, top = 56.dp, bottom = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 7.dp)) {
+            Text("FEATURED GAME", fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+                fontSize = if (small) 9.sp else 11.sp, lineHeight = 13.sp, color = Peach)
+            val app = game?.let { bannerId(it.title) }
+            var hasLogo by remember(app) { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth().height(if (small) 41.dp else (height * .22f).coerceAtMost(85.dp)),
+                contentAlignment = Alignment.CenterStart) {
+                if (!hasLogo) Text(game?.title ?: "MilouCF", color = Color.White,
+                    fontWeight = FontWeight.Black, letterSpacing = (-.5).sp,
+                    fontSize = if (small) 19.sp else 24.sp, lineHeight = if (small) 20.sp else 25.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (app != null) key(app) {
+                    AsyncImage("https://cdn.cloudflare.steamstatic.com/steam/apps/$app/logo.png", game.title,
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                        alignment = Alignment.CenterStart, onSuccess = { hasLogo = true }, onError = { hasLogo = false })
+                }
+            }
+            Text("●   $label     /     NTSC-U" + if (summary != null) "     /     Wikipedia" else "",
+                color = Color(0xFFE2D9D2), fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(summary ?: game?.let { "Explore ${it.title} and the rest of the $label collection." }
+                ?: "Browse the collection by console.", maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = Color(0xFFF0EEEE), fontSize = if (small) 11.sp else 13.sp, lineHeight = if (small) 13.sp else 17.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (game != null) StoreButton("Game page", Peach) { vm.openMinervaDetails(game, id) }
+                StoreButton(if (narrow) "View all" else "All games", action = browse)
             }
         }
     }

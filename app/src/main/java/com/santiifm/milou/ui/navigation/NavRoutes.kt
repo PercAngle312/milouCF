@@ -1,8 +1,8 @@
 package com.santiifm.milou.ui.navigation
 
 sealed class NavRoutes(val route: String, val label: String) {
-    object Home : NavRoutes("home", "Home")
-    object Catalog : NavRoutes("catalog", "Catalog")
+    object Home : NavRoutes("home", "Discover")
+    object Catalog : NavRoutes("catalog", "Games")
     object Library : NavRoutes("library", "Library")
     object Downloads : NavRoutes("downloads", "Downloads")
     object Settings : NavRoutes("settings", "Settings")
@@ -11,11 +11,11 @@ sealed class NavRoutes(val route: String, val label: String) {
 
     companion object {
         val storeTabs by lazy {
-            listOf(Home, Catalog, Library, Downloads, Settings)
+            listOf(Home, Catalog, Library, Settings, Downloads)
         }
 
         val allRoutes by lazy {
-            listOf(Home, Catalog, Library, Downloads, Settings, Sources, Contact)
+            listOf(Home, Catalog, Library, Settings, Downloads, Sources, Contact)
         }
     }
 }

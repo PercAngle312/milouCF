@@ -90,7 +90,7 @@ class TorrentProgressBridge @Inject constructor(
             val downloaded = if (fileProgressBytes != null && info.fileIndex < fileProgressBytes.size) {
                 fileProgressBytes[info.fileIndex]
             } else {
-                (status.progress() * total).toLong()
+                return@forEach // Collection progress cannot establish completion of a single file.
             }
             val progress = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
             val speedMBs = status.downloadPayloadRate() / (1024f * 1024f)
@@ -110,7 +110,7 @@ class TorrentProgressBridge @Inject constructor(
 
             when {
                 isFinished && currentStatus == DownloadStatus.DOWNLOADING -> {
-                    progressTracker.updateDownloadStatus(fileName, DownloadStatus.COMPLETED)
+                    progressTracker.updateDownloadStatus(fileName, DownloadStatus.COPYING)
                 }
                 isChecking && !isProcessingOrFinal && currentStatus != DownloadStatus.DOWNLOADING -> {
                     progressTracker.updateDownloadStatus(fileName, DownloadStatus.DOWNLOADING)
@@ -164,7 +164,7 @@ class TorrentProgressBridge @Inject constructor(
             .forEach { (fn, _) ->
                 val currentItem = progressTracker.downloads.value.find { it.fileName == fn }
                 if (currentItem?.status == DownloadStatus.DOWNLOADING) {
-                    progressTracker.updateDownloadStatus(fn, DownloadStatus.COMPLETED)
+                    progressTracker.updateDownloadStatus(fn, DownloadStatus.COPYING)
                     Log.i(TAG, "Torrent finished: $fn — Now moving")
                 }
             }

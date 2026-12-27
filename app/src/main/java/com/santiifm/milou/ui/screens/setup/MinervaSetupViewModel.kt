@@ -3,16 +3,13 @@ package com.santiifm.milou.ui.screens.setup
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.ensureActive
 import com.santiifm.milou.data.service.MinervaArchiveService
-import com.santiifm.milou.data.service.MinervaRom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class SetupProgress(
@@ -29,7 +26,7 @@ class MinervaSetupViewModel @Inject constructor(
     private val archive: MinervaArchiveService
 ) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("minerva_catalog_cache", 0)
-    private val gson = Gson()
+    private var task: kotlinx.coroutines.Job? = null
     private val _progress = MutableStateFlow(SetupProgress())
     val progress = _progress.asStateFlow()
 
@@ -55,34 +52,22 @@ class MinervaSetupViewModel @Inject constructor(
     init { prepareCatalog() }
 
     private fun prepareCatalog() {
-        viewModelScope.launch {
+        task?.cancel()
+        task = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val completed = systems.count { prefs.contains("catalog_${it.first}") }
-                var loaded = systems.sumOf { system ->
-                    cached(system.first).size
+                val pending = systems.filter { !prefs.contains("catalog_${it.first}") }
+                var count = systems.size - pending.size
+                var loaded = 0
+                for ((id, label) in pending) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    _progress.value = SetupProgress(percent = count * 100 / systems.size,
+                        current = "Loading $label", loadedGames = loaded)
+                    loaded += archive.searchEntireCatalog(id).size
+                    count++
                 }
-                _progress.value = SetupProgress(percent = completed * 100 / systems.size,
-                    current = "Preparing your game library", loadedGames = loaded)
-                systems.forEachIndexed { index, (id, label) ->
-                    if (!prefs.contains("catalog_$id")) {
-                        _progress.value = _progress.value.copy(
-                            percent = (index * 100 / systems.size).coerceAtMost(99),
-                            current = "Loading $label"
-                        )
-                        val games = archive.searchEntireCatalog(id)
-                        prefs.edit().putString("catalog_$id", gson.toJson(games)).commit()
-                        loaded += games.size
-                    }
-                    _progress.value = _progress.value.copy(
-                        percent = ((index + 1) * 100 / systems.size).coerceAtMost(99),
-                        current = "Loaded $label",
-                        loadedGames = loaded
-                    )
-                }
-                _progress.value = SetupProgress(
-                    ready = true, percent = 100, current = "Your library is ready",
-                    loadedGames = loaded
-                )
+                _progress.value = SetupProgress(ready = true, percent = 100, loadedGames = loaded)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 _progress.value = _progress.value.copy(
                     error = error.message ?: "Could not prepare the game library."
@@ -91,10 +76,9 @@ class MinervaSetupViewModel @Inject constructor(
         }
     }
 
-    private fun cached(consoleId: String): List<MinervaRom> {
-        val json = prefs.getString("catalog_$consoleId", null) ?: return emptyList()
-        val type = object : TypeToken<List<MinervaRom>>() {}.type
-        return runCatching { gson.fromJson<List<MinervaRom>>(json, type) }.getOrNull().orEmpty()
+    fun browseNow() {
+        task?.cancel()
+        _progress.value = _progress.value.copy(ready = true)
     }
 
     fun retry() {

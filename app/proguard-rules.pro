@@ -40,3 +40,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Persisted catalog data is serialized with Gson, including across app upgrades.
+-keep class com.santiifm.milou.data.service.MinervaRom { *; }
+-keep class com.santiifm.milou.data.model.** { *; }
+-keep class * extends com.google.gson.reflect.TypeToken { *; }

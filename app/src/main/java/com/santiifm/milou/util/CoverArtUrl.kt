@@ -41,7 +41,7 @@ object CoverArtUrl {
         candidates(consoleId, gameName).firstOrNull()
 
     internal fun titleCandidates(gameName: String): List<String> {
-        val base = gameName.trim()
+        val base = gameName.substringAfterLast('/').trim()
             .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
             .replace(Regex("""\s*\[[^]]*]"""), "")
             .trim()
@@ -56,7 +56,14 @@ object CoverArtUrl {
         val withoutRegion = withoutDisc.replace(
             Regex("""\s*\((?:USA|US|World|Europe|Japan)(?:[, /][^)]*)?\)""", RegexOption.IGNORE_CASE), ""
         ).trim()
-        if (withoutRegion.isNotBlank()) candidates += withoutRegion
+        val plain = withoutRegion
+            .replace(Regex("""\s*\((?:[A-Za-z]{2,3},\s*)+[A-Za-z]{2,3}\)"""), "")
+            .replace(Regex("""\s*\((?:Rev [A-Z]|v\d+(?:\.\d+)*)\)""", RegexOption.IGNORE_CASE), "")
+            .trim()
+        if (plain.isNotBlank()) {
+            candidates += "$plain (USA)"
+            candidates += plain
+        }
         return candidates.toList()
     }
 
