@@ -3,16 +3,7 @@ package com.santiifm.milou.util
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-/**
- * Builds a cover-art URL from the Libretro thumbnail repositories on GitHub.
- *
- * The old thumbnails.libretro.com host is currently offline. The same artwork
- * is available from the per-system libretro-thumbnails repositories through
- * GitHub's raw-content CDN.
- *
- * Keep region/revision text in the ROM filename: Libretro's Named_Boxarts
- * files commonly include suffixes such as "(USA)" in their actual filenames.
- */
+/** Multiple mirrors and filename variants cover Redump/No-Intro naming differences. */
 object CoverArtUrl {
     private val thumbnailRepositories = mapOf(
         "nintendo_gameboy_advance" to "Nintendo_-_Game_Boy_Advance",
@@ -33,28 +24,40 @@ object CoverArtUrl {
         "sega_cd" to "Sega_-_Mega-CD_-_Sega_CD"
     )
 
-    fun forGame(consoleId: String, gameName: String): String? {
-        val repository = thumbnailRepositories[consoleId.lowercase()] ?: return null
-        val title = normalizeTitle(gameName).takeIf { it.isNotBlank() } ?: return null
-        val filename = encodePathSegment(title)
-        return "https://raw.githubusercontent.com/libretro-thumbnails/$repository/master/Named_Boxarts/$filename.png"
+    fun candidates(consoleId: String, gameName: String): List<String> {
+        val repository = thumbnailRepositories[consoleId.lowercase()] ?: return emptyList()
+        val names = titleCandidates(gameName)
+        val folder = repository.replace("_", " ")
+        return names.flatMap { title ->
+            val filename = encodePathSegment(title) + ".png"
+            listOf(
+                "https://raw.githubusercontent.com/libretro-thumbnails/$repository/master/Named_Boxarts/$filename",
+                "https://thumbnails.libretro.com/${encodePathSegment(folder)}/Named_Boxarts/$filename"
+            )
+        }.distinct()
     }
 
-    /**
-     * Remove only the ROM/archive extension. Do not remove "(USA)" or other
-     * region metadata because those labels are part of Libretro's filenames.
-     */
-    internal fun normalizeTitle(gameName: String): String {
-        val title = gameName.trim()
+    fun forGame(consoleId: String, gameName: String): String? =
+        candidates(consoleId, gameName).firstOrNull()
+
+    internal fun titleCandidates(gameName: String): List<String> {
+        val base = gameName.trim()
             .replace(Regex("""\.[A-Za-z0-9]{1,8}$"""), "")
-            // Archive filenames may include dump-quality tags such as [!] or [b1]
-            // that are not part of Libretro's Named_Boxarts filenames.
             .replace(Regex("""\s*\[[^]]*]"""), "")
             .trim()
+            .replace(Regex("""[&*/:<>?\\|]"""), "_")
+        if (base.isBlank()) return emptyList()
 
-        // Libretro replaces filesystem-reserved characters with underscores
-        // in thumbnail filenames (for example, "Q*bert" becomes "Q_bert").
-        return title.replace(Regex("""[&*/:<>?\\|]"""), "_")
+        val candidates = linkedSetOf(base)
+        val withoutDisc = base.replace(
+            Regex("""\s*\((?:Disc|Disk)\s*\d+(?:\s+of\s+\d+)?\)""", RegexOption.IGNORE_CASE), ""
+        ).replace(Regex("""\s*\(Rev(?:ision)?\s*\d+\)""", RegexOption.IGNORE_CASE), "").trim()
+        if (withoutDisc.isNotBlank()) candidates += withoutDisc
+        val withoutRegion = withoutDisc.replace(
+            Regex("""\s*\((?:USA|US|World|Europe|Japan)(?:[, /][^)]*)?\)""", RegexOption.IGNORE_CASE), ""
+        ).trim()
+        if (withoutRegion.isNotBlank()) candidates += withoutRegion
+        return candidates.toList()
     }
 
     private fun encodePathSegment(value: String): String =
