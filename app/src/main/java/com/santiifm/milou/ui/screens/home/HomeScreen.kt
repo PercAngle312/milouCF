@@ -39,7 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.santiifm.milou.R
 import com.santiifm.milou.ui.screens.home.components.RomList
-import com.santiifm.milou.ui.screens.home.components.MinervaRomList
+import com.santiifm.milou.ui.screens.home.components.CoverArtImage\nimport com.santiifm.milou.ui.screens.home.components.MinervaRomList
 import com.santiifm.milou.ui.screens.home.components.MinervaConsoleFilterButton
 import com.santiifm.milou.ui.screens.home.components.SearchSection
 import kotlinx.coroutines.launch
@@ -62,7 +62,7 @@ fun HomeScreen(
     val consoles by viewModel.consoles.collectAsState()
     val minervaResults by viewModel.minervaResults.collectAsState()
     val minervaLoading by viewModel.minervaLoading.collectAsState()
-    val minervaError by viewModel.minervaError.collectAsState()
+    val minervaError by viewModel.minervaError.collectAsState()\n    val minervaDownloadPreparing by viewModel.minervaDownloadPreparing.collectAsState()
     val minervaHasMore by viewModel.minervaHasMore.collectAsState()
     val selectedMinervaRom by viewModel.selectedMinervaRom.collectAsState()
     val gameSynopsis by viewModel.gameSynopsis.collectAsState()
@@ -202,14 +202,10 @@ fun HomeScreen(
                     title = { Text(rom.title) },
                     text = {
                         Column {
-                            AsyncImage(
-                                model = CoverArtUrl.forGame(
-                                    consoles.firstOrNull { it.id in selectedConsoles }?.id.orEmpty(),
-                                    rom.fileName
-                                ),
-                                contentDescription = "${rom.title} cover art",
-                                modifier = Modifier.fillMaxWidth().height(180.dp),
-                                contentScale = ContentScale.Fit
+                            CoverArtImage(
+                                consoleId = consoles.firstOrNull { it.id in selectedConsoles }?.id.orEmpty(),
+                                gameName = rom.fileName,
+                                height = 180
                             )
                             Text("NTSC-U", modifier = Modifier.padding(vertical = 6.dp))
                             if (synopsisLoading) {
@@ -228,14 +224,27 @@ fun HomeScreen(
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = {
-                            scope.launch {
-                                if (viewModel.startMinervaDownload(rom, context)) {
-                                    viewModel.closeMinervaDetails()
-                                    snackbarHostState.showSnackbar(message = "Preparing ${rom.title} from MiNERVA")
+                        TextButton(
+                            enabled = !minervaDownloadPreparing,
+                            onClick = {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(message = "Looking up ${rom.title} in the archive…")
+                                    if (viewModel.startMinervaDownload(rom, context)) {
+                                        viewModel.closeMinervaDetails()
+                                        snackbarHostState.showSnackbar(message = "${rom.title} added to Downloads. Check its progress there.")
+                                    } else {
+                                        snackbarHostState.showSnackbar(message = minervaError ?: "Download could not be started.")
+                                    }
                                 }
                             }
-                        }) { Text("Download") }
+                        ) {
+                            if (minervaDownloadPreparing) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Text("Preparing…", modifier = Modifier.padding(start = 8.dp))
+                                }
+                            } else Text("Download")
+                        }
                     },
                     dismissButton = { TextButton(onClick = { viewModel.closeMinervaDetails() }) { Text("Close") } }
                 )
