@@ -124,12 +124,12 @@ fun MinervaRomList(
                         if (isInstalled(featured)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                                color = Color(0xFFB8F36B),
+                                color = MaterialTheme.colorScheme.primary,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     "INSTALLED",
-                                    color = Color(0xFF17200D),
+                                    color = Color(0xFF071B19),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
