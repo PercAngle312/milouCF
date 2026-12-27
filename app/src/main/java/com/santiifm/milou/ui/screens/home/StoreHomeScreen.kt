@@ -15,10 +15,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -53,6 +57,7 @@ fun StoreHomeScreen(
     val library by viewModel.results.collectAsState()
     val loading by viewModel.minervaLoading.collectAsState()
     val catalogError by viewModel.minervaError.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
 
     val supportedConsoles = consoles.filter {
         MinervaArchiveService.consoleFiltersFor(it.id).isNotEmpty()
@@ -107,6 +112,30 @@ fun StoreHomeScreen(
                 }
                 TextButton(onClick = { navController.navigate(NavRoutes.Library.route) }) {
                     Text("My library  (${library.size})")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = viewModel::setSearch,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("Search NTSC-U games") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { viewModel.searchMinerva() })
+                )
+                Button(
+                    onClick = {
+                        viewModel.searchMinerva()
+                        navController.navigate(NavRoutes.Catalog.route)
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Search")
                 }
             }
         }
