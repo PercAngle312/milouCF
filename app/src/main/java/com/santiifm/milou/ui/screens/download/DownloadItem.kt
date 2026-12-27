@@ -85,6 +85,7 @@ fun DownloadItem(
                 assets.availableStatusIcons.forEachIndexed { index, icon ->
                     val onClick: suspend () -> Unit = {
                         when (item.status) {
+                            DownloadStatus.PREPARING -> { /* metadata lookup is still being prepared */ }
                             DownloadStatus.DOWNLOADING -> if (index == 0) viewModel.cancelDownload(item.fileName)
                             DownloadStatus.COPYING -> { /* no actions during copy */ }
                             DownloadStatus.UNZIPPING -> if (index == 0) viewModel.cancelDownload(item.fileName)
@@ -105,7 +106,19 @@ fun DownloadItem(
             }
         }
         
-        if (item.status == DownloadStatus.COPYING || item.status == DownloadStatus.UNZIPPING) {
+        if (item.status == DownloadStatus.PREPARING) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                color = ProgressIndicatorDefaults.linearColor,
+                trackColor = ProgressIndicatorDefaults.linearTrackColor,
+                strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
+            )
+            Text(
+                text = "Finding torrent metadata and preparing download…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (item.status == DownloadStatus.COPYING || item.status == DownloadStatus.UNZIPPING) {
             Spacer(modifier = Modifier.width(8.dp))
 
             LinearProgressIndicator(
