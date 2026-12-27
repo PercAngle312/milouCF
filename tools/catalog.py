@@ -1,0 +1,69 @@
+"""Build offline release metadata. No ROM or image binaries are bundled."""
+import hashlib, io, json, os, re, time
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.parse import quote
+import msgpack
+
+rev = '75b018f679a938334ef4e3c4981e53ecfa6341fc'
+base = 'https://raw.githubusercontent.com/libretro/libretro-database/'+rev+'/'
+out = Path('app/src/main/assets/catalog')
+out.mkdir(parents=True, exist_ok=True)
+systems = re.findall(r'"(\w+)" to "(\w+_-_\w+)"', Path('app/src/main/java/com/santiifm/milou/util/CoverArtUrl.kt').read_text())
+assert len(systems)==16
+def get(url, api=False):
+    headers = {'Authorization':'Bearer '+os.environ['GH_TOKEN']} if api and os.getenv('GH_TOKEN') else {}
+    for i in range(3):
+        try:
+            with urlopen(Request(url,headers=headers),timeout=45) as r:
+                return r.read()
+        except OSError:
+            if i==2: raise
+            time.sleep(2)
+def key(name):
+    return re.split(r' \((?:USA|World|Europe, USA|Japan, USA|US\))',name)[0].strip().casefold()
+def art(repo):
+    data=json.loads(get('https://api.github.com/repos/libretro-thumbnails/'+repo+'/git/trees/master?recursive=1',True))
+    assert not data['truncated']
+    paths={}
+    for item in data['tree']:
+        path=item['path']
+        if path.startswith('Named_Boxarts/') and path.endswith('.png') and region.search(path):
+            paths[path[14:-4]]=item['sha']
+    return paths,data['sha']
+region = re.compile(r'\((?:USA|US|World|[^()]*, USA)(?:[, )])')
+bad = re.compile(r'\((?:Beta|Proto|Demo|Sample|Hack|Unl|Debug|Pirate|Homebrew|Preview|Alpha|Virtual Console|Bonus Disc|Kiosk|Aftermarket|Test Program|Promo|Trial|Not for Resale|Disc [2-9])\b',re.I)
+(out/'NOTICE.txt').write_text('Adapted from https://github.com/libretro/libretro-database/tree/'+rev+' by Libretro contributors. USA retail selection, normalized and indexed. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\n')
+for sys,repo in systems:
+    raw=get(base+'rdb/'+quote(repo.replace('_',' '))+'.rdb')
+    assert raw[:8]==b'RARCHDB\0'
+    rows={}
+    for r in msgpack.Unpacker(io.BytesIO(raw[16:int.from_bytes(raw[8:16],"big")]),raw=True,strict_map_key=False):
+        if not r: break
+        def field(k):
+            v=r.get(k.encode(),b'')
+            return v.decode(errors='replace').strip('\0 ') if isinstance(v,bytes) else str(v)
+        name=field('name')
+        if not region.search(name) or bad.search(name): continue
+        title=region.split(name)[0].strip()
+        ident=hashlib.sha256((sys+'|'+key(name)).encode()).hexdigest()[:32]
+        score=('(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
+        if ident in rows and score<=rows[ident][0]: continue
+        rows[ident]=(score,[ident,name+'.zip',title,field('serial'),field('publisher'),field('releaseyear'),field('genre'),(r.get(b'sha1') or b'').hex(),field('size')])
+    assert rows,sys
+    print(sys,len(rows),list(rows.values())[0][1],flush=True)
+    paths,tree=art(repo)
+    bytitle={}
+    for n in sorted(paths,key=lambda x: ('(USA' not in x,len(x),x)):
+        bytitle.setdefault(key(n),n)
+    missing=0
+    with (out/(sys+'.jsonl')).open('w') as f:
+        for _,row in sorted(rows.values(),key=lambda v:v[1][2].casefold()):
+            n=re.sub(r'[&*/:`<>?\\|"]','_',row[1][:-4])
+            match=n if n in paths else bytitle.get(key(n))
+            url=''
+            if match:
+                url='https://raw.githubusercontent.com/libretro-thumbnails/'+repo+'/'+tree+'/Named_Boxarts/'+quote(match)+'.png'
+            else: missing+=1
+            print(json.dumps(row+[url,paths.get(match,'')],ensure_ascii=False),file=f)
+    print('unmatched',missing,flush=True)

@@ -3,6 +3,7 @@ name: Milou Android Build
 on:
   push:
     branches:
+      - master
       - feature/cover-art-browser
   workflow_dispatch:
 
@@ -14,7 +15,22 @@ permissions:
   contents: read
 
 jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install msgpack==1.1.1
+      - run: python tools/catalog.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-catalog
+          path: app/src/main/assets/catalog
   build:
+    needs: catalog
     if: "!contains(github.event.head_commit.message, '[ui-only]')"
     runs-on: ubuntu-latest
     steps:
@@ -23,6 +39,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-catalog
+          path: app/src/main/assets/catalog
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -34,7 +54,7 @@ jobs:
 
       - name: Check configured signing identity
         id: identity
-        if: github.ref == 'refs/heads/feature/cover-art-browser'
+        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/cover-art-browser'
         env:
           KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
@@ -47,22 +67,22 @@ jobs:
           trap 'rm -f "$key"' EXIT
           if python3 .github/scripts/restore-keystore.py "$key"; then
             echo "preview=false" >> "$GITHUB_OUTPUT"
-            echo "name=MilouCF-1.0.10" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.11" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Release identity unavailable. Creating a separate, single-build preview."
             echo "preview=true" >> "$GITHUB_OUTPUT"
-            echo "name=MilouCF-1.0.10-preview" >> "$GITHUB_OUTPUT"
+            echo "name=MilouCF-1.0.11-preview" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test and assemble release
         env:
-          MILOU_VERSION_CODE: 10
-          MILOU_VERSION_NAME: 1.0.10
+          MILOU_VERSION_CODE: 11
+          MILOU_VERSION_NAME: 1.0.11
           MILOU_PREVIEW: ${{ steps.identity.outputs.preview }}
         run: bash .github/scripts/gradle-build.sh testDebugUnitTest assembleRelease
 
       - name: Sign and verify release variant
-        if: github.ref == 'refs/heads/feature/cover-art-browser'
+        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/cover-art-browser'
         env:
           KEYSTORE: ${{ secrets.MILOU_RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.MILOU_KEYSTORE_PASSWORD }}
@@ -96,7 +116,7 @@ jobs:
           sha256sum "$NAME.apk"
 
       - name: Upload verified APK
-        if: github.ref == 'refs/heads/feature/cover-art-browser'
+        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/cover-art-browser'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.identity.outputs.name }}
