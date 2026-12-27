@@ -172,7 +172,7 @@ fun StoreHomeScreen(
                     ) {
                         Text(
                             "FEATURED FROM THE COLLECTION",
-                            color = Color(0xFFB8F36B),
+                            color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
                         )
