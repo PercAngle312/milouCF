@@ -93,9 +93,16 @@ fun DownloadItem(
                             DownloadStatus.DOWNLOADING -> if (index == 0) viewModel.cancelDownload(item.fileName)
                             DownloadStatus.COPYING -> { /* no actions during copy */ }
                             DownloadStatus.UNZIPPING -> if (index == 0) viewModel.cancelDownload(item.fileName)
+                            DownloadStatus.FAILED -> {
+                                if (item.statusMessage != null) {
+                                    if (index == 0) viewModel.deleteDownload(item.fileName, false)
+                                } else when (index) {
+                                    0 -> viewModel.retryDownload(item.fileName)
+                                    1 -> viewModel.deleteDownloadWithConfirmation(item.fileName, true)
+                                }
+                            }
                             DownloadStatus.COMPLETED,
-                            DownloadStatus.STOPPED,
-                            DownloadStatus.FAILED -> when (index) {
+                            DownloadStatus.STOPPED -> when (index) {
                                 0 -> viewModel.retryDownload(item.fileName)
                                 1 -> viewModel.deleteDownloadWithConfirmation(item.fileName, true)
                             }
