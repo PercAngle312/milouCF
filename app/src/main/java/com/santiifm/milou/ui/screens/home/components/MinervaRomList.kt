@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,12 +37,20 @@ fun MinervaRomList(
     roms: List<MinervaRom>,
     consoleId: String,
     consoleName: String,
+    installedNames: Set<String> = emptySet(),
     loading: Boolean,
     error: String?,
     hasMore: Boolean,
     onRomClick: (MinervaRom) -> Unit,
     onLoadMore: () -> Unit
 ) {
+    fun isInstalled(rom: MinervaRom): Boolean {
+        val target = rom.fileName.substringAfterLast('/').substringBeforeLast('.').lowercase()
+        return installedNames.any { name ->
+            name.substringAfterLast('/').substringBeforeLast('.').lowercase() == target
+        }
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 148.dp),
         modifier = Modifier.fillMaxSize(),
@@ -112,6 +121,21 @@ fun MinervaRomList(
                                     )
                                 )
                         )
+                        if (isInstalled(featured)) {
+                            Surface(
+                                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                                color = Color(0xFFB8F36B),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    "INSTALLED",
+                                    color = Color(0xFF17200D),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                         Column(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
@@ -163,11 +187,28 @@ fun MinervaRomList(
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column {
-                    CoverArtImage(
-                        consoleId = consoleId,
-                        gameName = rom.fileName,
-                        height = 178
-                    )
+                    Box {
+                        CoverArtImage(
+                            consoleId = consoleId,
+                            gameName = rom.fileName,
+                            height = 178
+                        )
+                        if (isInstalled(rom)) {
+                            Surface(
+                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                                color = Color(0xFFB8F36B),
+                                shape = RoundedCornerShape(7.dp)
+                            ) {
+                                Text(
+                                    "INSTALLED",
+                                    color = Color(0xFF17200D),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = rom.title,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
