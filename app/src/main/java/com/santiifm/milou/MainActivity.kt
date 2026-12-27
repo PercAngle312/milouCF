@@ -37,6 +37,7 @@ import com.santiifm.milou.ui.navigation.NavRoutes
 import com.santiifm.milou.ui.screens.contact.ContactScreen
 import com.santiifm.milou.ui.screens.download.DownloadScreen
 import com.santiifm.milou.ui.screens.home.HomeScreen
+import com.santiifm.milou.ui.screens.home.HomeViewModel
 import com.santiifm.milou.ui.screens.home.StoreHomeScreen
 import com.santiifm.milou.ui.screens.settings.SettingsScreen
 import com.santiifm.milou.ui.screens.sources.SourcesScreen
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
             MilouTheme {
                 val context = LocalContext.current
                 val sourcesViewModel: SourcesViewModel = hiltViewModel()
+                val homeViewModel: HomeViewModel = hiltViewModel()
                 val setupViewModel: MinervaSetupViewModel = hiltViewModel()
                 val setupProgress by setupViewModel.progress.collectAsState()
                 val rescanErrorMessage by sourcesViewModel.rescanErrorMessage.collectAsState()
@@ -116,12 +118,12 @@ class MainActivity : ComponentActivity() {
                                 startDestination = NavRoutes.Home.route,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                composable(NavRoutes.Home.route) { StoreHomeScreen(navController) }
+                                composable(NavRoutes.Home.route) { StoreHomeScreen(navController, homeViewModel) }
                                 composable(NavRoutes.Catalog.route) {
-                                    HomeScreen(navController, showMinervaCatalog = true)
+                                    HomeScreen(navController, showMinervaCatalog = true, viewModel = homeViewModel)
                                 }
                                 composable(NavRoutes.Library.route) {
-                                    HomeScreen(navController, showMinervaCatalog = false)
+                                    HomeScreen(navController, showMinervaCatalog = false, viewModel = homeViewModel)
                                 }
                                 composable(NavRoutes.Downloads.route) { DownloadScreen(navController) }
                                 composable(NavRoutes.Settings.route) { SettingsScreen(navController) }
