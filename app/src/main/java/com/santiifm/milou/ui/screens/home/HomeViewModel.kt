@@ -372,6 +372,11 @@ class HomeViewModel @Inject constructor(
                 "Set and grant access to a download folder in settings first."
             }
 
+            if (downloadProgressTracker.isActiveDownload(rom.fileName)) {
+                _minervaError.value = "This game is already in your Downloads list."
+                return false
+            }
+
             // Add a visible queue row before the potentially slow magnet metadata lookup.
             // DownloadService replaces this PREPARING row with the live torrent item.
             downloadProgressTracker.addDownload(
@@ -395,7 +400,7 @@ class HomeViewModel @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             _minervaError.value = error.message ?: "Could not prepare this MiNERVA file."
-            downloadProgressTracker.updateDownloadStatus(rom.fileName, DownloadStatus.FAILED)
+            downloadProgressTracker.removeDownload(rom.fileName)
             false
         } finally {
             _minervaDownloadPreparing.value = false
