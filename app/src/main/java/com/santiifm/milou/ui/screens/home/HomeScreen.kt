@@ -239,18 +239,14 @@ fun HomeScreen(
                         TextButton(
                             enabled = !minervaDownloadPreparing,
                             onClick = {
+                                // Leave the details dialog immediately. The PREPARING row is
+                                // inserted before the potentially slow torrent metadata lookup.
+                                viewModel.closeMinervaDetails()
+                                navController.navigate(NavRoutes.Downloads.route) {
+                                    launchSingleTop = true
+                                }
                                 scope.launch {
-                                    val started = viewModel.startMinervaDownload(rom, context)
-                                    if (started) {
-                                        viewModel.closeMinervaDetails()
-                                        navController.navigate(NavRoutes.Downloads.route) {
-                                            launchSingleTop = true
-                                        }
-                                    } else {
-                                        snackbarHostState.showSnackbar(
-                                            message = viewModel.minervaError.value ?: "Download could not be started."
-                                        )
-                                    }
+                                    viewModel.startMinervaDownload(rom, context)
                                 }
                             }
                         ) {
