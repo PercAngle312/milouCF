@@ -20,13 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.santiifm.milou.data.service.MinervaRom
-import com.santiifm.milou.util.CoverArtUrl
+import com.santiifm.milou.data.service.MinervaRom\nimport com.santiifm.milou.ui.screens.home.components.CoverArtImage
 
 @Composable
 fun MinervaRomList(
@@ -65,13 +62,7 @@ fun MinervaRomList(
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AsyncImage(
-                        model = CoverArtUrl.forGame(consoleId, rom.fileName),
-                        contentDescription = "${rom.title} cover art",
-                        modifier = Modifier.fillMaxWidth().height(154.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                    Text(
+                    CoverArtImage(consoleId = consoleId, gameName = rom.fileName)\n                    Text(
                         text = rom.title,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 2,
