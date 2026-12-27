@@ -11,6 +11,16 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal object DirectProvider {
+    const val CITY = "9422ee2ca7b7ea1d46b58b2a429fff3f"
+    val cityGame = DownloadableFileEntity(name = "µCity 1.3", fileName = "uCity (World) (v1.3).gbc",
+        consoleId = "nintendo_gameboy_color", downloadUrl = "catalog:$CITY", fileExtension = "gbc")
+
+    private fun cityRecord() = JSONObject()
+        .put("id", CITY).put("release", cityGame.fileName.substringBeforeLast('.'))
+        .put("url", "https://github.com/AntonioND/ucity/releases/download/v1.3/ucity.gbc")
+        .put("bytes", 131072).put("extension","gbc")
+        .put("sha256","9422ee2ca7b7ea1d46b58b2a429fff3f354dfd3e732dee1e7ae6220f148ce6e0")
+
     fun partial(context: Context, id: String): File {
         require(id.matches(Regex("[a-f0-9]{32}")))
         return File(context.noBackupFilesDir, "$id.part")
@@ -38,8 +48,24 @@ internal object DirectProvider {
         error("Too many redirects.")
     }
 
+    private fun record(root: String, id: String): JSONObject {
+        val index = connect("$root/$id.json")
+        return try {
+            index.inputStream.bufferedReader().use { reader ->
+                val text = StringBuilder()
+                while (true) {
+                    val ch = reader.read()
+                    if (ch == -1) break
+                    require(text.length < 16384)
+                    text.append(ch.toChar())
+                }
+                JSONObject(text.toString())
+            }
+        } finally { index.disconnect() }
+    }
+
     suspend fun fetch(context: Context, file: DownloadableFileEntity, tracker: DownloadProgressTracker): Pair<File, DownloadableFileEntity> {
-        val roots = context.getSharedPreferences("direct",0).getString("roots","").orEmpty()
+        val roots = if (file == cityGame) listOf("builtin") else context.getSharedPreferences("direct",0).getString("roots","").orEmpty()
             .lines().map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }.distinct()
         check(roots.isNotEmpty()) { "Add an authorized HTTPS repository in Settings, then retry." }
         val id = file.downloadUrl.removePrefix("catalog:")
@@ -49,23 +75,11 @@ internal object DirectProvider {
         for (root in roots) {
             currentCoroutineContext().ensureActive()
             try {
-                val index = connect("$root/$id.json")
-                val row = try {
-                    index.inputStream.bufferedReader().use { reader ->
-                        val text = StringBuilder()
-                        while (true) {
-                            val ch = reader.read()
-                            if (ch == -1) break
-                            require(text.length < 16384)
-                            text.append(ch.toChar())
-                        }
-                        JSONObject(text.toString())
-                    }
-                } finally { index.disconnect() }
+                val row = if (file == cityGame) cityRecord() else record(root, id)
                 val ext = row.getString("extension").lowercase()
                 val size = row.getLong("bytes")
                 val hash = row.getString("sha256").lowercase()
-                require(row.getString("id") == id && row.getString("release") == file.fileName.removeSuffix(".zip"))
+                require(row.getString("id") == id && row.getString("release") == file.fileName.substringBeforeLast('.'))
                 require(ext in setOf("zip","7z","chd","iso","rvz","nds","3ds","nes","sfc","gba","gb","gbc","sms","md","z64","n64","cso","gcm","bin"))
                 require(size in 1..(32L shl 30) && hash.matches(Regex("[0-9a-f]{64}")))
                 if (!marker.isFile || marker.readText() != hash || part.length() > size) {

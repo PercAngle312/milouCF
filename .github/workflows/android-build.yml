@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: milou-catalog-build-${{ github.ref }}
+  group: milou-archive-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -189,7 +189,7 @@ jobs:
           for name in discover games game-page missing-folder; do
             adb exec-out run-as com.santiifm.milou cat "files/$name.png" > "review/$name.png" || true
           done
-          grep -q 'OK (3 tests)' result.txt || { adb logcat -d -s AndroidRuntime:E | tail -60; exit 1; }
+          grep -q 'OK (4 tests)' result.txt || { adb logcat -d -s AndroidRuntime:E | tail -60; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

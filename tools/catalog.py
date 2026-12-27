@@ -4,6 +4,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import quote
 import msgpack
+from archive_names import edition
+archive_names=json.loads(Path('tools/archive-names.json').read_text())
 
 rev = '75b018f679a938334ef4e3c4981e53ecfa6341fc'
 base = 'https://raw.githubusercontent.com/libretro/libretro-database/'+rev+'/'
@@ -54,7 +56,7 @@ for sys,repo in systems:
             v=r.get(k.encode(),b'')
             return v.decode(errors='replace').strip('\0 ') if isinstance(v,bytes) else str(v)
         name=field('name')
-        if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\[|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
+        if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\[|Virtual Console|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
         title=region.split(name)[0].strip()
         serial=field('serial')
         identity=key(name)
@@ -73,6 +75,15 @@ for sys,repo in systems:
         score=(sys=='nintendo_gamecube' and len(serial)==6,'(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
         if ident in rows and score<=rows[ident][0]: continue
         rows[ident]=(score,[ident,name+'.zip',title,field('serial'),field('publisher'),field('releaseyear'),field('genre'),(r.get(b'sha1') or b'').hex(),field('size')])
+    # Collapse equivalent US display titles recorded with alternate serials.
+    unique={}
+    for score,row in sorted(rows.values(),key=lambda item:item[0],reverse=True):
+        label=key(row[1]).replace(': ', ' - ')
+        if label not in unique:
+            unique[label]=(score,row)
+        elif row[0] in aliases:
+            aliases.setdefault(unique[label][1][0],aliases[row[0]])
+    rows=unique
     assert rows,sys
     print(sys,len(rows),flush=True)
     missing=0
@@ -87,5 +98,9 @@ for sys,repo in systems:
             elif sys=='nintendo_nintendo_ds' and re.fullmatch('[A-Z0-9]{4}',row[3]):
                 url='https://art.gametdb.com/ds/cover/US/'+row[3]+'.png'
             else: missing+=1
+            archived=archive_names.get(row[0])
+            if archived and edition(archived) and edition(archived)==edition(row[1]):
+                row[1]=archived
+                row[2]=archived.partition(' (USA')[0]
             print(json.dumps(row+[url,paths.get(match,url)],ensure_ascii=False),file=f)
     print('unmatched',missing,flush=True)

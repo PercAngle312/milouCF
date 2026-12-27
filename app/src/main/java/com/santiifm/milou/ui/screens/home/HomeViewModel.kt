@@ -378,6 +378,11 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun downloadCity() {
+        val file = com.santiifm.milou.data.service.DirectProvider.cityGame
+        if (!downloadProgressTracker.isActiveDownload(file.fileName)) downloadService.startDownload(file)
+    }
+
     fun queueGame(rom: MinervaRom) {
         val consoleId = detailSystem
         if (_minervaDownloadPreparing.value || downloadProgressTracker.isActiveDownload(rom.fileName)) return

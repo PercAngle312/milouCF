@@ -40,6 +40,10 @@ private fun Library(nav: NavController, vm: HomeViewModel) {
         StoreButton("Source listings", selected = sources) { sources = true }
         if (!sources) StoreButton("Refresh") { vm.rescan() }
         else StoreButton("Manage") { nav.openStore(NavRoutes.Sources) }
+        if (!sources) StoreButton("Download free µCity · GBC") {
+            vm.downloadCity()
+            nav.openStore(NavRoutes.Downloads)
+        }
     }
     if (sources) {
         val results by vm.results.collectAsState()

@@ -10,6 +10,14 @@ import java.io.File
 class OfflineTransferTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun publisherDownload() = runBlocking {
+        val tracker = DownloadProgressTracker()
+        val (part, file) = DirectProvider.fetch(context,DirectProvider.cityGame,tracker)
+        check(part.length()==131072L && file.fileExtension=="gbc")
+        check(tracker.getDownloads().single().downloadedBytes==131072L)
+        check(part.delete())
+    }
+
     @Test fun transfer() = runBlocking {
         val root = "https://raw.githubusercontent.com/PercAngle312/milouCF/master/tools/fixtures"
         val prefs = context.getSharedPreferences("direct", 0)
@@ -42,6 +50,7 @@ class OfflineTransferTest {
             check(games.size > 400 && games.distinctBy { it.id }.size == games.size)
             val game = games.first { it.title.startsWith("Mario Kart") && it.blob.length == 40 }
             val file = CoverCache.file(context,system,game.fileName)
+            file.parentFile!!.mkdirs()
             File(file.path+".tmp").writeText("interrupted")
             CoverCache.install(context,system,game)
             val saved = file.lastModified()

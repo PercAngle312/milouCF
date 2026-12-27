@@ -20,7 +20,7 @@ def generate(apk, manifest, output):
             raise ValueError('Expected HTTPS file URL without embedded credentials')
         if ext not in 'zip 7z chd iso rvz nds 3ds nes sfc gba gb gbc sms md z64 n64 cso gcm bin'.split():
             raise ValueError('Unsupported file type')
-        if item['release'] != row[1][:-4]:
+        if item['release'] != Path(row[1]).stem:
             raise ValueError('Check region and revision for '+row[0])
         with path.open('rb') as stream:
             digest = hashlib.file_digest(stream,'sha256').hexdigest()

@@ -296,7 +296,7 @@ class DownloadService @Inject constructor(
                 extractedFilesMap[file.fileName] = saved
             } else {
                 updateStatus(file.fileName, DownloadStatus.COPYING)
-                val destName = file.fileName.removeSuffix(".zip").replace(Regex("[^a-zA-Z0-9 ()_.,'-]"), "_") + "." + actual.fileExtension
+                val destName = file.fileName.substringBeforeLast('.').replace(Regex("[^a-zA-Z0-9 ()_.,'-]"), "_") + "." + actual.fileExtension
                 val dest = downloadFileManager.createDocumentFile(actual.copy(fileName=destName),uri.toString(),folder)
                     ?: error("File already exists or folder is not writable.")
                 try {
