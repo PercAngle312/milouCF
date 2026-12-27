@@ -164,7 +164,11 @@ fun StoreHomeScreen(
             ) {
                 items(supportedConsoles, key = { it.id }) { console ->
                     Card(
-                        onClick = { navController.navigate(NavRoutes.Catalog.route) },
+                        onClick = {
+                            viewModel.clearConsoleFilters()
+                            viewModel.toggleConsoleFilter(console.id)
+                            navController.navigate(NavRoutes.Catalog.route)
+                        },
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                     ) {
