@@ -112,7 +112,10 @@ fun StoreHomeScreen(
         if (games.isNotEmpty()) {
             val featured = games.first()
             Card(
-                onClick = { navController.navigate(NavRoutes.Catalog.route) },
+                onClick = {
+                    viewModel.openMinervaDetails(featured)
+                    navController.navigate(NavRoutes.Catalog.route)
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -279,7 +282,10 @@ fun StoreHomeScreen(
                 ) {
                     items(games.take(10), key = { it.id.ifBlank { it.archivePath } }) { game ->
                         Card(
-                            onClick = { navController.navigate(NavRoutes.Catalog.route) },
+                            onClick = {
+                                viewModel.openMinervaDetails(game)
+                                navController.navigate(NavRoutes.Catalog.route)
+                            },
                             modifier = Modifier.width(170.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
