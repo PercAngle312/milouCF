@@ -6,10 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val StoreColorScheme = darkColorScheme(
-    primary = Color(0xFFB8F36B),
-    onPrimary = Color(0xFF17200D),
-    secondary = Color(0xFF83C8FF),
-    tertiary = Color(0xFFC6A7FF),
+    primary = Color(0xFF45D6C3),
+    onPrimary = Color(0xFF071B19),
+    secondary = Color(0xFF78BFD5),
+    tertiary = Color(0xFFB7A1F4),
     background = Color(0xFF090D13),
     onBackground = Color(0xFFF4F6F8),
     surface = Color(0xFF101720),
