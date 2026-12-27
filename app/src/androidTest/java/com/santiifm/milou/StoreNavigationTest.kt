@@ -1,6 +1,7 @@
 package com.santiifm.milou
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -34,7 +35,8 @@ class StoreNavigationTest {
                 else -> listOf("Test game")
             }
             val games = names.mapIndexed { i, name ->
-                val file = "$name (USA).zip"
+                val languages = if (name == "Sonic Adventure 2 - Battle") " (En,Ja,Fr,De,Es)" else ""
+                val file = "$name (USA)$languages.zip"
                 MinervaRom(i.toString(), "./$system/$file", file, name, "magnet:?test", "fixture")
             }
             editor.putString("catalog_$system", Gson().toJson(games))
@@ -45,7 +47,8 @@ class StoreNavigationTest {
         }
         fun capture(name: String) {
             ui.waitForIdle()
-            val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            val target = if (name == "game-page") ui.onNode(isDialog()) else ui.onRoot()
+            val image = target.captureToImage().asAndroidBitmap()
             File(context.filesDir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
             image.recycle()
         }
@@ -59,10 +62,12 @@ class StoreNavigationTest {
                 ui.onNodeWithContentDescription("View all GameCube games").assertIsDisplayed().performClick()
                 waitFor(hasText("16 games", substring = true))
                 ui.onNodeWithText("GameCube  ▾").assertIsDisplayed()
+                Thread.sleep(3000)
                 capture("games")
                 ui.onNodeWithContentDescription("Animal Crossing").performClick()
                 waitFor(hasText("Download"))
                 ui.onNodeWithText("Download").assertIsDisplayed()
+                Thread.sleep(2500)
                 capture("game-page")
                 ui.onNodeWithText("Close").performClick()
                 ui.onNodeWithText("Discover").performClick()
@@ -73,6 +78,13 @@ class StoreNavigationTest {
                 ui.onNodeWithContentDescription("View all Nintendo 64 games").performClick()
                 waitFor(hasText("10 games", substring = true))
                 ui.onNodeWithText("Nintendo 64  ▾").assertIsDisplayed()
+                ui.onNodeWithContentDescription("Banjo-Kazooie").performClick()
+                waitFor(hasText("Download"))
+                ui.onNodeWithText("Download").performClick()
+                val warning = "Choose a writable ROMs folder in Settings."
+                waitFor(hasText(warning))
+                ui.onNodeWithText(warning).assertIsDisplayed()
+                capture("missing-folder")
             }
         } finally {
             prefs.edit().clear().commit()
