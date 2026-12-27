@@ -35,6 +35,8 @@ import com.santiifm.milou.ui.screens.home.HomeScreen
 import com.santiifm.milou.ui.screens.settings.SettingsScreen
 import com.santiifm.milou.ui.screens.sources.SourcesScreen
 import com.santiifm.milou.ui.screens.sources.SourcesViewModel
+import com.santiifm.milou.ui.screens.setup.MinervaSetupScreen
+import com.santiifm.milou.ui.screens.setup.MinervaSetupViewModel
 import com.santiifm.milou.ui.theme.MilouTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -48,6 +50,8 @@ class MainActivity : ComponentActivity() {
             MilouTheme {
                 val context = LocalContext.current
                 val sourcesViewModel: SourcesViewModel = hiltViewModel()
+                val setupViewModel: MinervaSetupViewModel = hiltViewModel()
+                val setupProgress by setupViewModel.progress.collectAsState()
                 val rescanErrorMessage by sourcesViewModel.rescanErrorMessage.collectAsState()
 
                 LaunchedEffect(Unit) {
@@ -67,6 +71,9 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                if (!setupProgress.ready) {
+                    MinervaSetupScreen(setupViewModel)
+                } else {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route ?: NavRoutes.Home.route
@@ -103,6 +110,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
                 }
             }
         }
