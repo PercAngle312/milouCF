@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,13 +46,33 @@ fun DownloadScreen(
                 style = MaterialTheme.typography.titleLarge
             )
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 64.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(downloads) { item ->
-                DownloadItem(item = item, viewModel =  viewModel)
+        if (downloads.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("Your downloads will appear here", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Choose a game from the catalog and tap Download to start.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 64.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(downloads, key = { it.fileName }) { item ->
+                    DownloadItem(item = item, viewModel = viewModel)
+                }
             }
         }
     }
