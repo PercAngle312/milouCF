@@ -18,7 +18,18 @@ class DownloadProgressTracker @Inject constructor() {
 
     fun updateDownloadStatus(fileName: String, status: DownloadStatus) {
         _downloads.update { list ->
-            list.map { if (it.fileName == fileName) it.copy(status = status) else it }
+            list.map { if (it.fileName == fileName) it.copy(status = status, statusMessage = null) else it }
+        }
+    }
+
+    fun updateDownloadFailure(fileName: String, message: String) {
+        _downloads.update { list ->
+            list.map {
+                if (it.fileName == fileName) it.copy(
+                    status = DownloadStatus.FAILED,
+                    statusMessage = message
+                ) else it
+            }
         }
     }
 
