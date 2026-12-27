@@ -46,7 +46,7 @@ for sys,repo in systems:
             v=r.get(k.encode(),b'')
             return v.decode(errors='replace').strip('\0 ') if isinstance(v,bytes) else str(v)
         name=field('name')
-        if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\\[|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
+        if not region.search(name) or ("(World)" in name and not field("publisher") and not field("serial")) or bad.search(name) or re.search(r"\[|Bootleg|Pirate|Compilation Disc|Competition Cart|Fan (?:Port|Hack)|\bUnl\)|\(Hack|\(Homebrew",name,re.I): continue
         title=region.split(name)[0].strip()
         ident=hashlib.sha256((sys+'|'+key(name)).encode()).hexdigest()[:32]
         score=('(USA' in name,int(re.search(r'Rev (\d+)',name)[1]) if re.search(r'Rev (\d+)',name) else 0,name)
@@ -66,6 +66,10 @@ for sys,repo in systems:
             url=''
             if match:
                 url='https://raw.githubusercontent.com/libretro-thumbnails/'+repo+'/'+tree+'/Named_Boxarts/'+quote(match)+'.png'
+            elif sys=='nintendo_gamecube' and re.fullmatch('[A-Z0-9]{6}',row[3]):
+                url='https://art.gametdb.com/wii/cover/US/'+row[3]+'.png'
+            elif sys=='nintendo_nintendo_ds' and re.fullmatch('[A-Z0-9]{4}',row[3]):
+                url='https://art.gametdb.com/ds/cover/US/'+row[3]+'.png'
             else: missing+=1
-            print(json.dumps(row+[url,paths.get(match,'')],ensure_ascii=False),file=f)
+            print(json.dumps(row+[url,paths.get(match,url)],ensure_ascii=False),file=f)
     print('unmatched',missing,flush=True)

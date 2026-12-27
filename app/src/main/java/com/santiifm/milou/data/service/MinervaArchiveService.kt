@@ -112,7 +112,7 @@ class MinervaArchiveService @Inject constructor(
             context.assets.open("catalog/$consoleId.jsonl").bufferedReader().useLines { lines ->
                 lines.map { line ->
                     val row = org.json.JSONArray(line)
-                    MinervaRom(row.getString(0), "", row.getString(1), row.getString(2), "", "",
+                    MinervaRom(row.getString(0), row.getString(0), row.getString(1), row.getString(2), "", "",
                         row.getString(9), row.getString(10),
                         (3..6).map { row.getString(it) }.filter { it.isNotBlank() }.joinToString(" · "))
                 }.toList()

@@ -37,7 +37,7 @@ object CoverCache {
         }
         val digest = MessageDigest.getInstance("SHA-1")
         digest.update("blob ${bytes.size}\u0000".toByteArray())
-        check(digest.digest(bytes).hex() == game.blob)
+        if (!game.blob.startsWith("https://art.gametdb.com/")) check(digest.digest(bytes).hex() == game.blob)
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         require(opts.outWidth in 32..6000 && opts.outHeight in 32..6000 && opts.outHeight <= 4 * opts.outWidth)
