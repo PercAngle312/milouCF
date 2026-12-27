@@ -364,6 +364,28 @@ class HomeViewModel @Inject constructor(
         if (_minervaDownloadPreparing.value) return false
         _minervaDownloadPreparing.value = true
         _minervaError.value = null
+
+        if (downloadProgressTracker.isActiveDownload(rom.fileName)) {
+            _minervaError.value = "This game is already in your Downloads list."
+            _minervaDownloadPreparing.value = false
+            return false
+        }
+
+        // Put the item in Downloads before any storage or torrent metadata work.
+        // The user can see PREPARING immediately instead of waiting on the game dialog.
+        downloadProgressTracker.addDownload(
+            DownloadItemModel(
+                name = rom.title,
+                fileName = rom.fileName,
+                downloadSpeed = 0f,
+                progress = 0f,
+                fileSize = 0L,
+                downloadedBytes = 0L,
+                status = DownloadStatus.PREPARING,
+                statusMessage = "Checking storage and locating this game in the collection torrent…"
+            )
+        )
+
         return try {
             val selected = _selectedConsoles.value
             check(selected.size == 1) { "Select exactly one system before downloading." }
@@ -374,35 +396,18 @@ class HomeViewModel @Inject constructor(
                 "Set and grant access to a download folder in settings first."
             }
 
-            if (downloadProgressTracker.isActiveDownload(rom.fileName)) {
-                _minervaError.value = "This game is already in your Downloads list."
-                return false
-            }
-
-            // Add a visible queue row before the potentially slow magnet metadata lookup.
-            // DownloadService replaces this PREPARING row with the live torrent item.
-            downloadProgressTracker.addDownload(
-                DownloadItemModel(
-                    name = rom.title,
-                    fileName = rom.fileName,
-                    downloadSpeed = 0f,
-                    progress = 0f,
-                    fileSize = 0L,
-                    downloadedBytes = 0L,
-                    status = DownloadStatus.PREPARING
-                )
-            )
-
-            // MiNERVA provides collection magnets, not direct per-game URLs. Resolve the
-            // exact file entry before queueing it so the torrent client never grabs a sibling.
-            val file = minervaTorrentFileResolver.resolve(rom, selected.single())
+            // MiNERVA magnets point to collections. Resolve the exact archive path
+            // before handing the file to libtorrent so sibling games are not downloaded.
+            val file = minervaTorrentFileResolver.resolve(rom, consoleId)
             downloadService.startDownload(file)
             true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            downloadProgressTracker.updateDownloadFailure(rom.fileName, "Download preparation was cancelled.")
             throw cancelled
         } catch (error: Exception) {
-            _minervaError.value = error.message ?: "Could not prepare this MiNERVA file."
-            downloadProgressTracker.removeDownload(rom.fileName)
+            val message = error.message ?: "Could not prepare this MiNERVA file."
+            _minervaError.value = message
+            downloadProgressTracker.updateDownloadFailure(rom.fileName, message)
             false
         } finally {
             _minervaDownloadPreparing.value = false
