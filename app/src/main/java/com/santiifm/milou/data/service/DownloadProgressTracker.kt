@@ -47,7 +47,11 @@ class DownloadProgressTracker @Inject constructor() {
     }
 
     fun addDownload(downloadItem: DownloadItemModel) {
-        _downloads.update { it + downloadItem }
+        _downloads.update { list ->
+            val existing = list.indexOfFirst { it.fileName == downloadItem.fileName }
+            if (existing < 0) list + downloadItem
+            else list.toMutableList().also { it[existing] = downloadItem }
+        }
     }
 
     fun removeDownload(fileName: String) {
@@ -85,6 +89,7 @@ class DownloadProgressTracker @Inject constructor() {
 
     fun hasActiveDownloads(): Boolean {
         return _downloads.value.any {
+            it.status == DownloadStatus.PREPARING ||
             it.status == DownloadStatus.DOWNLOADING ||
             it.status == DownloadStatus.COPYING ||
             it.status == DownloadStatus.UNZIPPING
