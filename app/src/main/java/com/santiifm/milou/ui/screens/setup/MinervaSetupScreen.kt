@@ -18,11 +18,9 @@ fun MinervaSetupScreen(viewModel: MinervaSetupViewModel) {
         Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF283A48), Ink, Color(0xFF251B24))))
             .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 500.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Brand()
-                Text("Preparing your collection", style = MaterialTheme.typography.headlineSmall)
-                Text(state.current, color = Peach)
+                Text("Downloading covers…", style = MaterialTheme.typography.headlineSmall)
                 LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("${state.percent}%   ·   ${state.loadedGames} games loaded this session")
+                Text("${state.percent}%   ·   ${state.loadedGames} / ${state.total} covers")
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StoreButton("Browse now", Mint, action = viewModel::browseNow)

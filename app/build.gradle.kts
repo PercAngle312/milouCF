@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = if (System.getenv("MILOU_PREVIEW") == "true") {
-            "com.santiifm.miloucf.preview10"
+            "com.santiifm.miloucf.preview11"
         } else "com.santiifm.milou"
         manifestPlaceholders["milouLabel"] = if (System.getenv("MILOU_PREVIEW") == "true") "MilouCF Preview" else "@string/app_name"
         minSdk = 29

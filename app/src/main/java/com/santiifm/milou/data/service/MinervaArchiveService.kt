@@ -100,7 +100,7 @@ class MinervaArchiveService @Inject constructor(
     suspend fun searchEntireCatalog(consoleId: String): List<MinervaRom> =
         withContext(Dispatchers.IO) {
             val cacheKey = "catalog_$consoleId"
-            val cachedJson = cachePrefs.getString(cacheKey, null)
+            val cachedJson = if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) cachePrefs.getString(cacheKey, null) else null
             if (!cachedJson.isNullOrBlank()) {
                 val type = object : TypeToken<List<MinervaRom>>() {}.type
                 runCatching { gson.fromJson<List<MinervaRom>>(cachedJson, type) }
@@ -108,23 +108,14 @@ class MinervaArchiveService @Inject constructor(
                         return@withContext deduplicateGames(cached.filter { it.isNtscU && !it.isExcludedRelease })
                     }
             }
-            val aliases = consoleFiltersFor(consoleId)
-            require(aliases.isNotEmpty()) { "MiNERVA does not support this console yet." }
-            val merged = linkedMapOf<String, MinervaRom>()
-            for (alias in aliases) {
-                var offset = 0
-                val seenPages = hashSetOf<String>()
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val page = searchPage(console = alias, offset = offset, pageSize = PAGE_SIZE)
-                    page.results.forEach { merged.putIfAbsent(it.archivePath, it) }
-                    if (!page.hasMore) break
-                    check(seenPages.add(page.pageKey)) { "The catalog repeated a page. Please retry later." }
-                    offset += PAGE_SIZE
-                }
-            }
-            deduplicateGames(merged.values).also { games ->
-                if (games.isNotEmpty()) cachePrefs.edit().putString(cacheKey, gson.toJson(games)).commit()
+            require(consoleId.matches(Regex("[a-z0-9_]+")))
+            context.assets.open("catalog/$consoleId.jsonl").bufferedReader().useLines { lines ->
+                lines.map { line ->
+                    val row = org.json.JSONArray(line)
+                    MinervaRom(row.getString(0), "", row.getString(1), row.getString(2), "", "",
+                        row.getString(9), row.getString(10),
+                        (3..6).map { row.getString(it) }.filter { it.isNotBlank() }.joinToString(" · "))
+                }.toList()
             }
         }
 
@@ -256,7 +247,10 @@ data class MinervaRom(
     val title: String,
     /** Collection magnet shared by many search rows, not a direct per-ROM URL. */
     val magnet: String,
-    val torrentId: String
+    val torrentId: String,
+    val artwork: String = "",
+    val blob: String = "",
+    val metadata: String = ""
 ) {
     val isNtscU: Boolean get() = usRegion.containsMatchIn(fileName)
     val isExcludedRelease: Boolean get() = excluded.containsMatchIn(fileName)

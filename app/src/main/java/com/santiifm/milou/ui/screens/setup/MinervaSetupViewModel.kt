@@ -3,7 +3,8 @@ package com.santiifm.milou.ui.screens.setup
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.*
+import com.santiifm.milou.data.service.CoverCache
 import com.santiifm.milou.data.service.MinervaArchiveService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,7 @@ import javax.inject.Inject
 data class SetupProgress(
     val ready: Boolean = false,
     val percent: Int = 0,
-    val current: String = "Preparing your game library",
+    val total: Int = 0,
     val loadedGames: Int = 0,
     val error: String? = null
 )
@@ -55,22 +56,45 @@ class MinervaSetupViewModel @Inject constructor(
         task?.cancel()
         task = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val pending = systems.filter { !prefs.contains("catalog_${it.first}") }
-                var count = systems.size - pending.size
-                var loaded = 0
-                for ((id, label) in pending) {
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    _progress.value = SetupProgress(percent = count * 100 / systems.size,
-                        current = "Loading $label", loadedGames = loaded)
-                    loaded += archive.searchEntireCatalog(id).size
-                    count++
+                val version = getApplication<Application>().packageManager
+                    .getPackageInfo(getApplication<Application>().packageName, 0).lastUpdateTime
+                if (prefs.getLong("artVersion", -1L) == version) {
+                    _progress.value = SetupProgress(ready = true)
+                    return@launch
                 }
-                _progress.value = SetupProgress(ready = true, percent = 100, loadedGames = loaded)
+                val games = systems.sortedBy { it.first !in setOf("nintendo_gamecube","nintendo_nintendo_ds") }
+                    .flatMap { (id, _) -> archive.searchEntireCatalog(id).filter { !it.artwork.isNullOrBlank() }.map { id to it } }
+                val next = java.util.concurrent.atomic.AtomicInteger()
+                val done = java.util.concurrent.atomic.AtomicInteger()
+                val failed = java.util.concurrent.atomic.AtomicInteger()
+                _progress.value = SetupProgress(total = games.size)
+                coroutineScope {
+                    repeat(4) {
+                        launch {
+                            while (isActive && failed.get() < 16) {
+                                val (id, game) = games.getOrNull(next.getAndIncrement()) ?: break
+                                try {
+                                    CoverCache.install(getApplication(), id, game)
+                                    synchronized(done) {
+                                        val n = done.incrementAndGet()
+                                        _progress.value = SetupProgress(percent = n * 100 / games.size,
+                                            total = games.size, loadedGames = n)
+                                    }
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { failed.incrementAndGet() }
+                            }
+                        }
+                    }
+                }
+                if (failed.get() == 0) {
+                    prefs.edit().putLong("artVersion",version).apply()
+                    _progress.value = SetupProgress(ready = true, percent = 100)
+                } else _progress.value = _progress.value.copy(error = "Some covers are unavailable. Retry or browse offline.")
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 _progress.value = _progress.value.copy(
-                    error = error.message ?: "Could not prepare the game library."
+                    error = "Cover setup interrupted. Retry or browse offline."
                 )
             }
         }

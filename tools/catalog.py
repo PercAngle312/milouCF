@@ -9,7 +9,7 @@ rev = '75b018f679a938334ef4e3c4981e53ecfa6341fc'
 base = 'https://raw.githubusercontent.com/libretro/libretro-database/'+rev+'/'
 out = Path('app/src/main/assets/catalog')
 out.mkdir(parents=True, exist_ok=True)
-systems = re.findall(r'"(\w+)" to "(\w+_-_\w+)"', Path('app/src/main/java/com/santiifm/milou/util/CoverArtUrl.kt').read_text())
+systems = re.findall(r'"(\w+)" to "(\w+_-_[\w-]+)"', Path('app/src/main/java/com/santiifm/milou/util/CoverArtUrl.kt').read_text())
 assert len(systems)==16
 def get(url, api=False):
     headers = {'Authorization':'Bearer '+os.environ['GH_TOKEN']} if api and os.getenv('GH_TOKEN') else {}

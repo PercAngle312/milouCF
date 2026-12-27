@@ -23,31 +23,16 @@ import com.santiifm.milou.util.CoverArtUrl
 @Composable
 fun CoverArtImage(consoleId: String, gameName: String, modifier: Modifier = Modifier, height: Int = 154,
                   bannerTitle: String? = null, fit: Boolean = false) {
-    val assets = LocalContext.current.applicationContext.assets
-    val aliases by produceState<Map<String, String>?>(null, consoleId) {
-        value = withContext(Dispatchers.IO) { CoverArtUrl.loadAliases(assets, consoleId) }
-    }
-    val urls = remember(consoleId, gameName, bannerTitle, aliases) {
-        val covers = CoverArtUrl.candidates(consoleId, gameName, aliases.orEmpty())
-        if (bannerTitle == null) covers else buildList {
-            bannerId(bannerTitle)?.let { add("https://cdn.cloudflare.steamstatic.com/steam/apps/$it/library_hero.jpg") }
-            addAll(covers.take(2).map { it.replace("Named_Boxarts", "Named_Snaps") })
-            addAll(covers)
-        }
-    }
-    var index by remember(urls) { mutableIntStateOf(0) }
-    var retried by remember(urls) { mutableStateOf(false) }
-    LaunchedEffect(index, urls) {
-        if (urls.isNotEmpty() && index == urls.size && !retried) {
-            delay(2500)
-            retried = true
-            index = 0
+    val context = LocalContext.current
+    val model by produceState<java.io.File?>(null, consoleId, gameName) {
+        value = withContext(Dispatchers.IO) {
+            com.santiifm.milou.data.service.CoverCache.file(context, consoleId, gameName).takeIf { it.isFile }
         }
     }
     val shade = remember(gameName) { Color.hsv((gameName.hashCode() and 0xffff) % 360f, .52f, .42f) }
     Box(modifier.fillMaxWidth().height(height.dp).background(Brush.linearGradient(listOf(shade, Color(0xFF171D2D)))),
         contentAlignment = Alignment.Center) {
-        if (bannerTitle == null && (index >= urls.size || !fit)) {
+        if (bannerTitle == null && model == null) {
             val title = remember(gameName) {
                 gameName.substringBeforeLast('.').substringBefore(" (").replace(" - ", " ")
             }
@@ -59,12 +44,9 @@ fun CoverArtImage(consoleId: String, gameName: String, modifier: Modifier = Modi
                     maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (aliases != null) urls.getOrNull(index)?.let { url ->
-            key(url) {
-                AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(),
-                    contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
-                    onError = { if (urls.getOrNull(index) == url) index++ })
-            }
+        model?.let { file ->
+            AsyncImage(model = file, contentDescription = gameName, modifier = Modifier.fillMaxSize(),
+                contentScale = if (fit) ContentScale.Fit else ContentScale.Crop)
         }
     }
 }
