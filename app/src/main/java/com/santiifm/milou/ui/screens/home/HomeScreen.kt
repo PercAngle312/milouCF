@@ -71,7 +71,7 @@ fun HomeScreen(
     val synopsisLoading by viewModel.synopsisLoading.collectAsState()
     val synopsisError by viewModel.synopsisError.collectAsState()
     var initialConsoleChosen by remember { mutableStateOf(false) }
-    var isGridView by remember { mutableStateOf(true) }
+    var libraryViewMode by remember { mutableStateOf("Covers") }
 
     LaunchedEffect(consoles, showMinervaCatalog) {
         if (showMinervaCatalog && !initialConsoleChosen && selectedConsoles.isEmpty() && consoles.isNotEmpty()) {
@@ -169,8 +169,8 @@ fun HomeScreen(
                 RomList(
                     library = results,
                     getConsoleName = getConsoleName,
-                    isGridView = isGridView,
-                    onToggleView = { isGridView = !isGridView },
+                    viewMode = libraryViewMode,
+                    onViewModeChange = { libraryViewMode = it },
                     onFileClick = { fileWithTags ->
                         scope.launch { viewModel.startDownload(fileWithTags, context) }
                         snackbarJob.value?.cancel()
